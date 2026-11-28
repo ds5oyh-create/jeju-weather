@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28 14:19",
+  "updated_at": "2026-11-29 07:28",
   "global": {
     "prob_watch": 30.0,
     "prob_rain": 50.0,
@@ -7,14 +7,14 @@
     "rain_likely": 0.5,
     "yes_watch_ratio": 0.3,
     "yes_likely_ratio": 0.6,
-    "mode": "기본값(표본수집중)",
-    "days": 6,
-    "hours": 5879,
-    "wet_hours": 244,
-    "val_days": 0,
-    "f1_rain": null,
-    "pod_rain": null,
-    "far_rain": null
+    "mode": "기본값유지(OOS검증우위)",
+    "days": 7,
+    "hours": 5468,
+    "wet_hours": 263,
+    "val_days": 2,
+    "f1_rain": 26.1,
+    "pod_rain": 16.7,
+    "far_rain": 40.0
   },
   "regions": {
     "제주": {
@@ -25,9 +25,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
+      "days": 7,
+      "hours": 162,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -40,9 +41,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
+      "days": 7,
+      "hours": 162,
       "wet_hours": 4,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -55,9 +57,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
+      "days": 7,
+      "hours": 156,
       "wet_hours": 2,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -70,9 +73,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
+      "days": 7,
+      "hours": 165,
       "wet_hours": 7,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -88,6 +92,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -103,11 +108,28 @@
       "days": 5,
       "hours": 120,
       "wet_hours": 7,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
     },
     "한림": {
+      "prob_watch": 30.0,
+      "prob_rain": 50.0,
+      "rain_watch": 0.1,
+      "rain_likely": 0.5,
+      "yes_watch_ratio": 0.3,
+      "yes_likely_ratio": 0.6,
+      "mode": "기본값유지(OOS검증우위)",
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 3,
+      "val_days": 2,
+      "f1_rain": 26.1,
+      "pod_rain": 16.7,
+      "far_rain": 40.0
+    },
+    "대정": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
       "rain_watch": 0.1,
@@ -123,21 +145,6 @@
       "pod_rain": null,
       "far_rain": null
     },
-    "대정": {
-      "prob_watch": 30.0,
-      "prob_rain": 50.0,
-      "rain_watch": 0.1,
-      "rain_likely": 0.5,
-      "yes_watch_ratio": 0.3,
-      "yes_likely_ratio": 0.6,
-      "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 3,
-      "f1_rain": null,
-      "pod_rain": null,
-      "far_rain": null
-    },
     "표선": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -149,6 +156,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 9,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -164,6 +172,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 4,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -179,6 +188,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 14,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -194,6 +204,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 7,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -209,24 +220,26 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
     },
     "상예": {
-      "prob_watch": 30.0,
-      "prob_rain": 50.0,
+      "prob_watch": 26.5,
+      "prob_rain": 39.5,
       "rain_watch": 0.1,
       "rain_likely": 0.5,
-      "yes_watch_ratio": 0.3,
-      "yes_likely_ratio": 0.6,
-      "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 8,
-      "f1_rain": null,
-      "pod_rain": null,
-      "far_rain": null
+      "yes_watch_ratio": 0.37,
+      "yes_likely_ratio": 0.56,
+      "mode": "지역맞춤 자동보정(혼합·OOS)",
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 13,
+      "val_days": 2,
+      "f1_rain": 20.0,
+      "pod_rain": 20.0,
+      "far_rain": 80.0
     },
     "산천단": {
       "prob_watch": 30.0,
@@ -236,9 +249,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 6,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 9,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -254,6 +268,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 4,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -269,6 +284,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 10,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -281,9 +297,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 4,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 6,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -299,6 +316,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 9,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -314,6 +332,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 5,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -329,6 +348,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 7,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -344,6 +364,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 10,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -359,6 +380,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -371,9 +393,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 3,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 6,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -389,6 +412,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -404,6 +428,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 7,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -419,6 +444,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -434,6 +460,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 4,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -449,6 +476,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 16,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -461,9 +489,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 143,
-      "wet_hours": 1,
+      "days": 7,
+      "hours": 167,
+      "wet_hours": 10,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -479,6 +508,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 10,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -494,6 +524,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 12,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -509,6 +540,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 6,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -524,6 +556,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 11,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -539,6 +572,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 8,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -551,9 +585,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 5,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 12,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -569,6 +604,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 2,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -581,9 +617,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 4,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 10,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -599,6 +636,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 5,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -611,9 +649,10 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값(표본수집중)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 1,
+      "days": 7,
+      "hours": 168,
+      "wet_hours": 2,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
@@ -629,6 +668,7 @@
       "days": 6,
       "hours": 144,
       "wet_hours": 8,
+      "val_days": 0,
       "f1_rain": null,
       "pod_rain": null,
       "far_rain": null
