@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.11"
+APP_VERSION = "v9.12"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -1219,10 +1219,11 @@ def prefetch_nasa_jeju_grid_cache_adaptive():
     das_err_type = "DAS_FAIL"
     das_ms_total = 0
 
-    for label, ds_url in candidates:
+    # NASA는 보조 모델: 메타데이터 후보를 2개까지만 확인해 배치 지연을 제한한다.
+    for label, ds_url in candidates[:2]:
         t_d0 = time.time()
         try:
-            sc_d, txt_d = _nasa_get_text(session, f"{ds_url}.das", connect_to=6, read_to=12, hard_to=15)
+            sc_d, txt_d = _nasa_get_text(session, f"{ds_url}.das", connect_to=5, read_to=8, hard_to=10)
             das_ms_total += int((time.time() - t_d0) * 1000)
             if sc_d != 200:
                 das_err = f"{label} DAS HTTP {sc_d}"
@@ -1245,7 +1246,7 @@ def prefetch_nasa_jeju_grid_cache_adaptive():
             break
         except requests.exceptions.ReadTimeout:
             das_ms_total += int((time.time() - t_d0) * 1000)
-            das_err = f"{label} DAS ReadTimeout(15s)"
+            das_err = f"{label} DAS ReadTimeout(10s)"
             das_err_type = "ReadTimeout"
             continue
         except Exception as e:
@@ -1847,7 +1848,7 @@ def prefetch_kma_asos_batch(date_str, auth_key):
         }
     return sec, 0, last_reason
 
-def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None, max_retries=2, read_to=16, hard_to=22):
+def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None, max_retries=2, read_to=12, hard_to=16):
     """KMA 실측 수집 (AWS CSV 쉼표 파싱 고정 · 음수 결측 NaN 격리 · 동절기 ASOS 1h 강수 보강)"""
     if not auth_key:
         return pd.DataFrame(), "기상청 API 키 미설정 (Secrets에 KMA_AUTH_KEY 등록 필요)", 0.0
@@ -2000,7 +2001,7 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
         _OBS_FALLBACK_CACHE[fb_ck] = (dfb, msg_b)
     return dfb, msg_b, sec
 
-def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=2, max_total_sec=180.0):
+def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=5, max_total_sec=240.0):
     if not auth_key:
         return 0.0, 0.0, 0, 0, 0, [], False
     t0 = time.time()
@@ -2022,7 +2023,7 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=2, max
     if aws_list:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             fut_map = {
-                pool.submit(fetch_kma_obs_v8, JEJU_STATIONS[n], date_str, auth_key, n, deadline_ts): n
+                pool.submit(fetch_kma_obs_v8, JEJU_STATIONS[n], date_str, auth_key, n, deadline_ts, 2, 12, 16): n
                 for n in aws_list
             }
             for f in as_completed(fut_map):
@@ -2044,7 +2045,8 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=2, max
 
     return time.time() - t0, asos_sec, asos_ok, aws_dir, aws_int, fail_logs, _is_kma_down()
 
-# ===== [1/2부 끝 — 이 바로 아래에 2/2부를 이어 붙여넣으세요] =====
+
+# ==========================================
 # [5. v9.11 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · 단독모델 거부 · Simplex 투영)]
 # ==========================================
 def evaluate_4way_fair(df_eval, candidate_models, df_obs, prob_source_map=None):
@@ -3569,7 +3571,7 @@ if "--auto-update" in sys.argv:
     print(f"🛠️ [NASA 자동복구 진단] 상태: {nasa_diag_after['last_status']} | 권장단계: L{nasa_diag_after['recommended_level']} | 연속실패: {nasa_diag_after['consecutive_full_fails']}회 | 조치: {nasa_diag_after['last_action']}", flush=True)
 
     kma_sec, asos_sec, asos_ok, aws_dir, aws_int, aws_fails, kma_tripped = prefetch_kma_obs_batch(
-        target_stations, yesterday_str_batch, KMA_AUTH_KEY, max_workers=2, max_total_sec=180.0
+        target_stations, yesterday_str_batch, KMA_AUTH_KEY, max_workers=5, max_total_sec=240.0
     )
     aws_total = sum(1 for n in target_stations if JEJU_STATIONS[n]["type"] != "ASOS")
     aws_failed_cnt = max(0, aws_total - aws_dir - aws_int)
@@ -3620,7 +3622,8 @@ if "--auto-update" in sys.argv:
     elif nasa_ok_batch:
         s3_lv, s3_st = "ok", f"✅ 정상(L{nasa_used_lvl} 경량)"
     else:
-        s3_lv, s3_st = "fail", "❌ 미수신"
+        # NASA는 보조 모델이며 Open-Meteo 핵심 10개 모델과 분리해 경고로 처리한다.
+        s3_lv, s3_st = "warn", "⚠️ 미수신(NASA 제외 운영)"
 
     if not kma_tripped and asos_ok == 4 and aws_failed_cnt == 0 and aws_dir >= int(aws_total * 0.8):
         s4_lv, s4_st = "ok", "✅ 정상"
@@ -4167,4 +4170,3 @@ with tab_status:
                 })
             st.dataframe(pd.DataFrame(diag_rows), width="stretch", hide_index=True)
 
-# ==========================================
