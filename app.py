@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.10 기본 설정]
+# [0. 시크릿 로더 및 v9.11 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.10"
+APP_VERSION = "v9.11"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -47,7 +47,8 @@ W_PROB, W_RAIN, W_TEMP, W_WIND = 0.90, 0.05, 0.025, 0.025
 MIN_EVAL_HOURS = 12
 DAILY_SCORE_FLOOR, DAILY_SCORE_CAP = 2.0, 25.0
 FINAL_WEIGHT_FLOOR, FINAL_WEIGHT_CAP = 2.0, 30.0
-WEIGHT_RULE_VERSION = "V8_SNAPSHOT_FAIR_90_5"
+WEIGHT_RULE_VERSION = "V8_SNAPSHOT_FAIR_90_5"  # 기존 가중치 장부 보존
+WEIGHT_SOURCE_VERSION = "v9.11_snapshot_only"
 AWS_CACHE_SCHEMA = "kma63_authoritative_v2"
 BATCH_SCHEDULE_LABEL = "매일 KST 06:42"
 BATCH_STALE_ALERT_HOURS = 26.0
@@ -79,7 +80,9 @@ DEFAULT_THRESHOLDS = {
     "val_days": 0,
     "f1_rain": None,
     "pod_rain": None,
-    "far_rain": None
+    "far_rain": None,
+    "oos_verified": False,
+    "oos_applied": False
 }
 CAL_MIN_DAYS = 7
 CAL_MIN_STATION_HOURS = 168
@@ -435,10 +438,8 @@ def _optimize_thresholds_from_records(records, mode_label, min_wet):
     """시간순 Train(70%)/Validation(30%) 분리 + 4단계 전체(주의·유동·유력) OOS 종합 검증"""
     if not records:
         return None
-    snap_recs = [(ts, v) for ts, v in records if len(v) >= 5 and v[4] == 1]
-    snap_days = len({ts[:10] for ts, _ in snap_recs}) if snap_recs else 0
-    snap_wet = sum(1 for _, v in snap_recs if v[3] >= 0.1)
-    use_recs = snap_recs if (snap_days >= CAL_MIN_DAYS and snap_wet >= min_wet) else records
+    # 임계값 보정도 스냅샷 표본만 사용한다. 과거 혼합/임시 표본은 되살리지 않는다.
+    use_recs = [(ts, v) for ts, v in records if len(v) >= 5 and v[4] == 1]
 
     sorted_dates = sorted({ts[:10] for ts, _ in use_recs})
     days = len(sorted_dates)
@@ -530,17 +531,18 @@ def _optimize_thresholds_from_records(records, mode_label, min_wet):
         out.update({
             "mode": "기본값유지(OOS4단계우위)",
             "days": days, "hours": hours, "wet_hours": wet_hours, "val_days": n_val_days,
-            "f1_rain": round(f1_base * 100.0, 1), "pod_rain": round(pod_base * 100.0, 1), "far_rain": round(far_base * 100.0, 1)
+            "f1_rain": round(f1_base * 100.0, 1), "pod_rain": round(pod_base * 100.0, 1), "far_rain": round(far_base * 100.0, 1),
+            "oos_verified": True, "oos_applied": False
         })
         return out
 
-    src_tag = "스냅샷·OOS4" if use_recs is snap_recs else "혼합·OOS4"
     return {
         "prob_watch": final_pw, "prob_rain": final_pr,
         "rain_watch": 0.1, "rain_likely": 0.5,
         "yes_watch_ratio": final_yw, "yes_likely_ratio": final_yl,
-        "mode": f"{mode_label}({src_tag})", "days": days, "hours": hours, "wet_hours": wet_hours, "val_days": n_val_days,
-        "f1_rain": round(f1_tuned * 100.0, 1), "pod_rain": round(pod_tuned * 100.0, 1), "far_rain": round(far_tuned * 100.0, 1)
+        "mode": f"{mode_label}(스냅샷·OOS4)", "days": days, "hours": hours, "wet_hours": wet_hours, "val_days": n_val_days,
+        "f1_rain": round(f1_tuned * 100.0, 1), "pod_rain": round(pod_tuned * 100.0, 1), "far_rain": round(far_tuned * 100.0, 1),
+        "oos_verified": True, "oos_applied": True
     }
 
 def record_calibration_samples_and_update(
@@ -602,27 +604,45 @@ def record_calibration_samples_and_update(
         _save_json_atomic(CALIBRATION_SAMPLES_FILE, samples_db, compact=True)
 
     cfg = _load_json_safe(OPTIMAL_THRESHOLDS_FILE, {"updated_at": "-", "global": dict(DEFAULT_THRESHOLDS), "regions": {}}, strict_on_corrupt=True)
-    if recompute_global or "prob_rain" not in cfg.get("global", {}):
-        global_recs = [(ts_k, vals) for r_k, r_map in samples_db.items() if r_k in JEJU_STATIONS for ts_k, vals in r_map.items()]
+    global_recomputed = recompute_global or "prob_rain" not in cfg.get("global", {})
+    if global_recomputed:
+        global_recs = [
+            (ts_k, vals)
+            for r_k, r_map in samples_db.items() if r_k in JEJU_STATIONS
+            for ts_k, vals in r_map.items()
+            if len(vals) >= 5 and vals[4] == 1
+        ]
         global_th = _optimize_thresholds_from_records(global_recs, "제주통합 자동보정", CAL_MIN_GLOBAL_WET) or dict(DEFAULT_THRESHOLDS)
     else:
-        global_th = cfg["global"]
+        global_th = dict(DEFAULT_THRESHOLDS)
+        global_th.update(cfg.get("global", {}))
 
-    reg_recs = list(samples_db.get(region_name, {}).items())
+    # 지역별 표본수와 보정도 스냅샷만 집계한다.
+    reg_recs = [
+        (ts, v) for ts, v in samples_db.get(region_name, {}).items()
+        if len(v) >= 5 and v[4] == 1
+    ]
     reg_th = None
     if len(reg_recs) >= CAL_MIN_STATION_HOURS:
         cand_th = _optimize_thresholds_from_records(reg_recs, "지역맞춤 자동보정", CAL_MIN_STATION_WET)
-        if cand_th and "자동보정" in cand_th.get("mode", ""):
+        if cand_th and cand_th.get("oos_applied"):
             reg_th = cand_th
 
     active_th = reg_th if reg_th else global_th
-    if "기본값" in active_th["mode"] and reg_recs:
+    if "기본값" in active_th.get("mode", ""):
         active_th = dict(active_th)
         active_th["days"] = len({ts[:10] for ts, _ in reg_recs})
         active_th["hours"] = len(reg_recs)
         active_th["wet_hours"] = sum(1 for _, v in reg_recs if v[3] >= 0.1)
 
-    cfg["updated_at"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+    now_cal_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+    cfg["updated_at"] = now_cal_str
+    cfg["oos_verified"] = bool(global_th.get("oos_verified", False))
+    cfg["oos_applied"] = bool(global_th.get("oos_applied", False))
+    if global_recomputed and cfg["oos_verified"]:
+        cfg["last_calibrated_at"] = now_cal_str
+    else:
+        cfg.setdefault("last_calibrated_at", None)
     cfg["global"] = global_th
     cfg["regions"] = {k: v for k, v in cfg.get("regions", {}).items() if k in JEJU_STATIONS}
     cfg["regions"][region_name] = active_th
@@ -2025,8 +2045,7 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=2, max
     return time.time() - t0, asos_sec, asos_ok, aws_dir, aws_int, fail_logs, _is_kma_down()
 
 # ===== [1/2부 끝 — 이 바로 아래에 2/2부를 이어 붙여넣으세요] =====
-# ==========================================
-# [5. v9.10 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · 단독모델 거부 · Simplex 투영)]
+# [5. v9.11 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · 단독모델 거부 · Simplex 투영)]
 # ==========================================
 def evaluate_4way_fair(df_eval, candidate_models, df_obs, prob_source_map=None):
     """
@@ -2293,7 +2312,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.10 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
+# [6. v9.11 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -2506,6 +2525,9 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
                 "stn_id": stn_info["stn"], "lat": stn_info["lat"], "lon": stn_info["lon"],
                 "created_date": today_str, "last_updated": today_str if has_new_scores else "PENDING",
                 "update_count": 1 if has_new_scores else 0, "rule_version": WEIGHT_RULE_VERSION,
+                "weight_source_version": WEIGHT_SOURCE_VERSION,
+                "weight_origin_version": "equal_weight_initialization",
+                "snapshot_update_count": 1 if has_new_scores else 0,
                 "eval_mode": eval_mode_msg, "prev_weights": aligned_prev, "daily_weights": daily_weights,
                 "cumulative_weights": new_cum, "latest_metrics": metrics, "obs_source": obs_source_msg,
                 "obs_summary": obs_summary, "hourly_history": {}, "model_history": [],
@@ -2525,10 +2547,16 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             reg_data["lon"] = stn_info["lon"]
             reg_data.setdefault("hourly_history", {})
             reg_data.setdefault("model_history", [])
+            # 이전 장부는 학습 출처를 확인할 수 없으므로 기존 가중치를 보존하되 미검증으로 표시
+            reg_data.setdefault("weight_origin_version", "legacy_unverified_pre_v9.11")
+            reg_data.setdefault("weight_source_version", "legacy_unverified")
+            reg_data.setdefault("snapshot_update_count", 0)
             if reg_data.get("last_updated") != today_str:
                 if has_new_scores:
                     aligned_prev, new_cum = update_weights_fair(reg_data.get("cumulative_weights", {}), daily_weights, all_keys, lr=eff_lr)
                     reg_data["update_count"] = reg_data.get("update_count", 0) + 1
+                    reg_data["snapshot_update_count"] = int(reg_data.get("snapshot_update_count", 0)) + 1
+                    reg_data["weight_source_version"] = WEIGHT_SOURCE_VERSION
                     reg_data.update({"prev_weights": aligned_prev, "daily_weights": daily_weights, "cumulative_weights": new_cum, "last_updated": today_str, "eval_mode": eval_mode_msg})
                     top_m, top_w = max(new_cum.items(), key=lambda x: x[1])
                     write_audit_log(matched_key, yesterday_str, f"갱신({reg_data['update_count']}일차·{lr_tag})", eval_mode_msg[:18], obs_source_msg, len(daily_weights), run_error_count, MODELS[top_m]["name"], top_w)
@@ -2739,6 +2767,23 @@ def _match_station_in_question(question):
 def _fmt_num(val, fmt, suffix=""):
     return "-" if pd.isna(val) else f"{float(val):{fmt}}{suffix}"
 
+def _summarize_rain_series(series):
+    """강수량 합계와 유효 시각 수를 함께 반환해 결측을 0mm로 오인하지 않게 한다."""
+    total_cnt = len(series)
+    valid = series.dropna()
+    valid_cnt = len(valid)
+    if valid_cnt == 0:
+        return None, 0, total_cnt
+    return float(valid.sum()), valid_cnt, total_cnt
+
+def _fmt_rain_sum(series, suffix="mm"):
+    rain_sum, valid_cnt, total_cnt = _summarize_rain_series(series)
+    if rain_sum is None:
+        return "판단 불가"
+    if valid_cnt < total_cnt:
+        return f"{rain_sum:.1f}{suffix}(유효 {valid_cnt}/{total_cnt}h)"
+    return f"{rain_sum:.1f}{suffix}"
+
 def build_dynamic_qa_context(question, res):
     """과거 날짜·타 지역 동적 조회 + 10분 영속 캐싱으로 중복 KMA/Open-Meteo 호출 최소화"""
     now_kst = res.get("now_kst") or datetime.now(KST).replace(tzinfo=None)
@@ -2770,14 +2815,24 @@ def build_dynamic_qa_context(question, res):
             cw = hist_db.get(final_reg, {}).get("cumulative_weights", {})
             snap_models = [k for k in MODELS.keys() if f"temperature_2m_{k}" in df_snap.columns]
             df_ens_past = _synthesize_ensemble_df(df_snap, snap_models, cw, {}, get_active_thresholds(final_reg))
+            rain_valid_mask = df_ens_past["Ensemble_Rain"].notna() | df_ens_past["Ensemble_Prob"].notna()
+            rain_valid_cnt = int(rain_valid_mask.sum())
+            rain_total_cnt = len(df_ens_past)
             wet_h = df_ens_past[(df_ens_past["Ensemble_Rain"].fillna(0) >= 0.1) | (df_ens_past["Ensemble_Prob"].fillna(0) >= 40)]
-            wet_txt = ", ".join(
-                f"{idx.strftime('%H시')}({_fmt_num(r['Ensemble_Prob'], '.0f', '%')}, {_fmt_num(r['Ensemble_Rain'], '.1f', 'mm')})"
-                for idx, r in wet_h.head(6).iterrows()
-            ) or "강수 예보 시간대 없음"
+            if rain_valid_cnt == 0:
+                wet_txt = "강수자료 미수신"
+            elif not wet_h.empty:
+                wet_txt = ", ".join(
+                    f"{idx.strftime('%H시')}({_fmt_num(r['Ensemble_Prob'], '.0f', '%')}, {_fmt_num(r['Ensemble_Rain'], '.1f', 'mm')})"
+                    for idx, r in wet_h.head(6).iterrows()
+                )
+            else:
+                wet_txt = "강수 예보 시간대 없음"
+                if rain_valid_cnt < rain_total_cnt:
+                    wet_txt += f" (강수자료 유효 {rain_valid_cnt}/{rain_total_cnt}h)"
             lines.append(
                 f"- 과거 예보 스냅샷({snap_msg}): 기온 {_fmt_num(df_ens_past['Ensemble_Temp'].min(), '.1f')}~{_fmt_num(df_ens_past['Ensemble_Temp'].max(), '.1f', '℃')}, "
-                f"최대 강수확률 {_fmt_num(df_ens_past['Ensemble_Prob'].max(), '.0f', '%')}, 예상 누적강수 {_fmt_num(df_ens_past['Ensemble_Rain'].fillna(0).sum(), '.1f', 'mm')}, "
+                f"최대 강수확률 {_fmt_num(df_ens_past['Ensemble_Prob'].max(), '.0f', '%')}, 예상 누적강수 {_fmt_rain_sum(df_ens_past['Ensemble_Rain'])}, "
                 f"최대풍속 {_fmt_num(df_ens_past['Ensemble_Wind'].max(), '.1f', 'm/s')} (강수예보: {wet_txt})"
             )
         else:
@@ -2883,7 +2938,7 @@ def build_forecast_context(res, dynamic_ctx=""):
             h_lines.append(
                 f"{sl.index[0].strftime('%m/%d %H')}~{sl.index[-1].strftime('%H시')}: [{get_dominant_action_tag(sl['Action_Tag'])}] "
                 f"{sl['Ensemble_Temp'].min():.1f}~{sl['Ensemble_Temp'].max():.1f}℃, 최대확률 {_fmt_num(sl['Ensemble_Prob'].max(), '.0f', '%')}, "
-                f"비 {int(pk['Rain_Yes_Models'])}/{int(pk['Rain_Total_Models'])}개, 누적 {sl['Ensemble_Rain'].fillna(0).sum():.1f}mm, 최대풍속 {_fmt_num(sl['Ensemble_Wind'].max(), '.1f', 'm/s')}"
+                f"비 {int(pk['Rain_Yes_Models'])}/{int(pk['Rain_Total_Models'])}개, 누적 {_fmt_rain_sum(sl['Ensemble_Rain'])}, 최대풍속 {_fmt_num(sl['Ensemble_Wind'].max(), '.1f', 'm/s')}"
             )
 
     df_mid = df_fut.iloc[48:168].copy()
@@ -2896,7 +2951,7 @@ def build_forecast_context(res, dynamic_ctx=""):
             mid_lines.append(
                 f"{gk}: [{dom_tag}] {grp['Ensemble_Temp'].min():.1f}~{grp['Ensemble_Temp'].max():.1f}℃, "
                 f"최대 {_fmt_num(grp['Ensemble_Prob'].max(), '.0f', '%')}, 비 {int(pk['Rain_Yes_Models'])}/{int(pk['Rain_Total_Models'])}개, "
-                f"누적 {grp['Ensemble_Rain'].fillna(0).sum():.1f}mm, 최대 {_fmt_num(grp['Ensemble_Wind'].max(), '.1f', 'm/s')}"
+                f"누적 {_fmt_rain_sum(grp['Ensemble_Rain'])}, 최대 {_fmt_num(grp['Ensemble_Wind'].max(), '.1f', 'm/s')}"
             )
 
     base_ctx = (
@@ -2925,23 +2980,34 @@ def answer_weather_rule_based(question, res, dynamic_ctx=""):
     df_48 = df_fut.head(48)
     min_t, max_t, now_t = df_24["Ensemble_Temp"].min(), df_24["Ensemble_Temp"].max(), df_24["Ensemble_Temp"].iloc[0]
     max_p = df_24["Ensemble_Prob"].max()
-    sum_r = df_24["Ensemble_Rain"].fillna(0).sum()
+    rain_24_txt = _fmt_rain_sum(df_24["Ensemble_Rain"])
+    rain_48_txt = _fmt_rain_sum(df_48["Ensemble_Rain"])
     max_w = df_24["Ensemble_Wind"].max()
     dom_24_tag = get_dominant_action_tag(df_24["Action_Tag"])
     pk24 = _safe_peak_row(df_24)
     sorted_w = sorted(res.get("cum_weights", {}).items(), key=lambda x: x[1], reverse=True)
 
     if any(k in q for k in ["비", "강수", "우산", "소나기", "눈"]):
-        if not df_48["Action_Tag"].isin(ACTION_STAGE_ORDER).any():
+        valid_mask = df_48["Action_Tag"].isin(ACTION_STAGE_ORDER)
+        valid_h = int(valid_mask.sum())
+        total_h = len(df_48)
+        missing_h = total_h - valid_h
+        if valid_h == 0:
             return f"**{reg}** 향후 48시간 강수확률·강수량 예보 자료가 수신되지 않아 비 여부를 판단할 수 없습니다."
         rain_rows = df_48[df_48["Action_Tag"].isin(["⚠️ 변덕주의(재확인)", "🌦️ 비 유동적(재확인)", "☔ 비 유력(대비)"])]
         if rain_rows.empty:
-            return f"**{reg}** 향후 48시간 전 구간이 **☀️ 진행(맑음)** 상태입니다(24시간 최대 확률 {_fmt_num(max_p, '.0f', '%')}, 누적 {sum_r:.1f}mm). 우산은 필요 없을 가능성이 높습니다."
+            if missing_h > 0:
+                return (
+                    f"**{reg}** 향후 48시간 중 강수자료가 수신된 **{valid_h}/{total_h}시간**은 **☀️ 진행(맑음)** 상태이나, "
+                    f"나머지 **{missing_h}시간**은 강수자료 미수신으로 판단 불가입니다(24시간 최대 확률 {_fmt_num(max_p, '.0f', '%')}, 누적 {rain_24_txt})."
+                )
+            return f"**{reg}** 향후 48시간 전 구간이 **☀️ 진행(맑음)** 상태입니다(24시간 최대 확률 {_fmt_num(max_p, '.0f', '%')}, 누적 {rain_24_txt}). 우산은 필요 없을 가능성이 높습니다."
         times_txt = ", ".join(
             f"{idx.strftime('%m/%d %H시')}({r['Action_Tag']} · {_fmt_num(r['Ensemble_Prob'], '.0f', '%')} · {int(r['Rain_Yes_Models'])}/{int(r['Rain_Total_Models'])}개 비 · {_fmt_num(r['Ensemble_Rain'], '.1f', 'mm')})"
             for idx, r in rain_rows.head(6).iterrows()
         )
-        return f"**{reg}** 향후 48시간 강수 주의 시간대입니다:\n- {times_txt}\n- 향후 24시간 누적 강수량은 약 **{sum_r:.1f}mm**, 48시간 누적은 약 **{df_48['Ensemble_Rain'].fillna(0).sum():.1f}mm**입니다."
+        miss_note = f"\n- ⚠️ 참고: 48시간 중 **{missing_h}시간**은 강수자료 미수신(판단 불가)입니다." if missing_h > 0 else ""
+        return f"**{reg}** 향후 48시간 강수 주의 시간대입니다:\n- {times_txt}\n- 향후 24시간 누적 강수량은 **{rain_24_txt}**, 48시간 누적은 **{rain_48_txt}**입니다.{miss_note}"
 
     if any(k in q for k in ["바람", "풍속", "강풍", "돌풍"]):
         if df_48["Ensemble_Wind"].notna().any():
@@ -2973,7 +3039,7 @@ def answer_weather_rule_based(question, res, dynamic_ctx=""):
         f"**{reg}** 향후 24시간 요약입니다(기준 {res['now_kst'].strftime('%m/%d %H:%M')}):\n"
         f"- 행동 신호: **{dom_24_tag}** (최대 강수 시점 비 예측 {int(pk24['Rain_Yes_Models'])}/{int(pk24['Rain_Total_Models'])}개 모델)\n"
         f"- 기온: 현재 **{now_t:.1f}℃** (최저 {min_t:.1f}℃ ~ 최고 {max_t:.1f}℃)\n"
-        f"- 강수: 최대 확률 **{_fmt_num(max_p, '.0f', '%')}**, 누적 강수량 **{sum_r:.1f}mm** | 최대 풍속 **{_fmt_num(max_w, '.1f', 'm/s')}**"
+        f"- 강수: 최대 확률 **{_fmt_num(max_p, '.0f', '%')}**, 누적 강수량 **{rain_24_txt}** | 최대 풍속 **{_fmt_num(max_w, '.1f', 'm/s')}**"
     )
 
 def ask_public_weather_ai(question, res, chat_history):
@@ -3298,7 +3364,7 @@ def format_status_report():
     )
 
 # ==========================================
-# [7-C. 강화 자가검증 스위트 (--self-test · 12개 항목)]
+# [7-C. 강화 자가검증 스위트 (--self-test · 15개 항목)]
 # ==========================================
 def run_self_tests():
     """핵심 수학·동절기결측·보간·채점·파싱·재진입락·결측오판정·독립합성 불변식을 오프라인 결정론적으로 검증"""
@@ -3381,7 +3447,8 @@ def run_self_tests():
     th_oos = _optimize_thresholds_from_records(oos_recs, "테스트자동보정", min_wet=12)
     _check(
         "Out-of-Sample 4단계 임계값 검증 분할",
-        th_oos is not None and th_oos.get("val_days", 0) >= 2 and th_oos.get("f1_rain") is not None,
+        th_oos is not None and th_oos.get("val_days", 0) >= 2 and th_oos.get("f1_rain") is not None
+        and th_oos.get("oos_verified") is True and th_oos.get("oos_applied") is True,
         f"mode={th_oos.get('mode')}, val_days={th_oos.get('val_days')}, f1={th_oos.get('f1_rain')}"
     )
 
@@ -3420,7 +3487,47 @@ def run_self_tests():
     dw_one, _ = evaluate_4way_fair(df_ev_t, ["ecmwf_ifs025"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"})
     _check("단독 모델(1개) 채점 거부", len(dw_one) == 0)
 
-    passed = sum(1 for _, ok, _ in results if ok)
+    # 11) 임계값 보정 비스냅샷(v[4]==0) 표본 배제 확인
+    legacy_recs = [(ts_s, [vals[0], vals[1], vals[2], vals[3], 0]) for ts_s, vals in oos_recs]
+    th_legacy = _optimize_thresholds_from_records(legacy_recs, "혼합차단테스트", min_wet=12)
+    _check(
+        "임계값 보정 비스냅샷 표본 배제",
+        th_legacy["days"] == 0 and th_legacy["hours"] == 0 and not th_legacy.get("oos_verified", False),
+        f"days={th_legacy['days']}, hours={th_legacy['hours']}, verified={th_legacy.get('oos_verified')}"
+    )
+
+    # 12) 강수량 전체/부분 결측 누적 표시 검증
+    s_all_na = pd.Series([np.nan, np.nan])
+    s_part_na = pd.Series([0.0, np.nan, 1.5])
+    _check(
+        "강수량 결측 누적 0mm 오표시 차단",
+        _fmt_rain_sum(s_all_na) == "판단 불가" and _fmt_rain_sum(s_part_na) == "1.5mm(유효 2/3h)",
+        f"all_missing={_fmt_rain_sum(s_all_na)}, partial={_fmt_rain_sum(s_part_na)}"
+    )
+
+    # 13) 48시간 중 일부 시간 강수자료 미수신 시 전구간 맑음 오안내 차단
+    idx4 = pd.date_range("2026-11-29 00:00", periods=4, freq="1h")
+    df_part_ai = pd.DataFrame({
+        "Ensemble_Temp": [10.0] * 4,
+        "Ensemble_Prob": [0.0, 0.0, np.nan, np.nan],
+        "Ensemble_Rain": [0.0, 0.0, np.nan, np.nan],
+        "Ensemble_Wind": [2.0] * 4,
+        "Rain_Yes_Models": [0] * 4,
+        "Rain_Total_Models": [10, 10, 0, 0],
+        "Action_Tag": ["☀️ 진행(맑음)", "☀️ 진행(맑음)", "-", "-"]
+    }, index=idx4)
+    ans_part = answer_weather_rule_based("비 와?", {
+        "region_name": "제주", "now_kst": idx4[0].to_pydatetime(),
+        "df_future_all": df_part_ai, "cum_weights": {"ecmwf_ifs025": 100.0},
+        "thresholds": DEFAULT_THRESHOLDS, "eval_mode_msg": "-"
+    })
+    _check(
+        "부분 결측 시 전구간 맑음 오안내 차단",
+        ("판단 불가" in ans_part) and ("전 구간" not in ans_part) and ("2/4시간" in ans_part),
+        ans_part
+    )
+
+    passed = sum(1 for _, ok, _ in results)
     print(f"=== SELF_TEST_SUMMARY: {passed}/{len(results)} PASSED ===", flush=True)
     return passed == len(results)
 
@@ -3529,8 +3636,13 @@ if "--auto-update" in sys.argv:
     s6_st = "✅ 정상" if s6_lv == "ok" else ("⚠️ 일부동결" if s6_lv == "warn" else "❌ 실패")
 
     th_f1_txt = f" · OOS F1 {g_th_after['f1_rain']}%" if g_th_after.get("f1_rain") is not None else ""
-    s7_lv = "ok" if th_cfg_after.get("updated_at", "").startswith(now_kst_batch.strftime("%Y-%m-%d")) else "warn"
-    s7_st = "✅ 고정완료" if s7_lv == "ok" else "⚠️ 확인필요"
+    last_cal_at = th_cfg_after.get("last_calibrated_at") or "미완료"
+    if g_th_after.get("oos_applied", False):
+        s7_lv, s7_st = "ok", "✅ OOS보정적용"
+    elif g_th_after.get("oos_verified", False):
+        s7_lv, s7_st = "ok", "✅ OOS검증(기본값우위)"
+    else:
+        s7_lv, s7_st = "warn", "⏳ 표본수집중(기본값)"
 
     batch_steps = [
         {"step": "1. 관측소 주소록", "name": "KMA 6.3 공식 AWS 동기화", "level": s1_lv, "status": s1_st, "detail": f"공식 {total_n}개소(ASOS 4 + AWS {aws_ext_cnt}) · 갱신 {aws_upd or '-'}", "latency": f"{aws_sec:.2f}s"},
@@ -3539,7 +3651,7 @@ if "--auto-update" in sys.argv:
         {"step": "4. 기상청 실측", "name": f"전일({yesterday_str_batch}) ASOS+AWS", "level": s4_lv, "status": s4_st, "detail": f"ASOS {asos_ok}/4 · AWS 직접 {aws_dir}/{aws_total} · 보간동결 {aws_int} · 실패 {aws_failed_cnt}", "latency": f"{kma_sec:.2f}s"},
         {"step": "5. 스냅샷 아카이브", "name": "당일 예보 스냅샷 저장", "level": s5_lv, "status": s5_st, "detail": f"당일 {snap_present_cnt}/{total_n}개소 보관 (신규/병합 {snap_new_cnt}개소)", "latency": "-"},
         {"step": "6. 가중치 학습", "name": "스냅샷+직접관측 채점", "level": s6_lv, "status": s6_st, "detail": f"직접관측 {direct_ok_cnt}/{total_n} · 당일갱신 {updated_cnt}/{total_n} (예외 {loop_err_cnt}건)", "latency": f"{loop_sec:.2f}s"},
-        {"step": "7. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt}", "latency": "-"}
+        {"step": "7. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt} · 최근OOS {last_cal_at}", "latency": "-"}
     ]
     total_batch_sec = time.time() - t_all0
     rep_saved = save_batch_health_report(batch_steps, total_batch_sec, total_n)
@@ -3562,7 +3674,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.10)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.11)]
 # ==========================================
 import streamlit as st
 
@@ -3791,7 +3903,7 @@ with tab_forecast:
         r1_c1, r1_c2 = st.columns(2)
         r1_c1.metric(
             "🚦 향후 24시간 판단", dom_24_tag,
-            f"최대 {_fmt_num(df_24h['Ensemble_Prob'].max(), '.0f', '%')} · 누적 {df_24h['Ensemble_Rain'].fillna(0).sum():.1f}mm"
+            f"최대 {_fmt_num(df_24h['Ensemble_Prob'].max(), '.0f', '%')} · 누적 {_fmt_rain_sum(df_24h['Ensemble_Rain'])}"
         )
         r1_c2.metric(
             "🌡️ 향후 24시간 기온",
@@ -3863,7 +3975,12 @@ with tab_forecast:
             df_after_48h['group_key'] = df_after_48h.index.strftime("%m월 %d일 ") + np.where(df_after_48h.index.hour < 12, "오전(00~12시)", "오후(12~24시)")
             rows_7d = []
             for g_key, grp in df_after_48h.groupby('group_key', sort=False):
-                r_sum = grp['Ensemble_Rain'].fillna(0).sum()
+                r_sum, r_valid, r_tot = _summarize_rain_series(grp['Ensemble_Rain'])
+                if r_sum is None:
+                    rain_12h_txt = "⚪ 판단 불가"
+                else:
+                    part_tag = f" (유효 {r_valid}/{r_tot}h)" if r_valid < r_tot else ""
+                    rain_12h_txt = f"☔ {r_sum:.1f} mm{part_tag}" if r_sum >= 0.5 else f"- ({r_sum:.1f} mm){part_tag}"
                 dom_tag = get_dominant_action_tag(grp["Action_Tag"])
                 pk_row = _safe_peak_row(grp)
                 rows_7d.append({
@@ -3871,7 +3988,7 @@ with tab_forecast:
                     "행동 신호(4단계)": dom_tag,
                     "최대 강수확률": _fmt_num(grp['Ensemble_Prob'].max(), ".0f", " %"),
                     "비 예측 모델(최대)": f"{int(pk_row['Rain_Yes_Models'])}/{int(pk_row['Rain_Total_Models'])}개",
-                    "12시간 누적강수": f"☔ {r_sum:.1f} mm" if r_sum >= 0.5 else f"- ({r_sum:.1f} mm)",
+                    "12시간 누적강수": rain_12h_txt,
                     "기온(최저~최고 / 평균)": f"{grp['Ensemble_Temp'].min():.1f}~{grp['Ensemble_Temp'].max():.1f}℃ (평균 {grp['Ensemble_Temp'].mean():.1f}℃)",
                     "최대 풍속": _fmt_num(grp['Ensemble_Wind'].max(), ".1f", " m/s")
                 })
@@ -4049,3 +4166,5 @@ with tab_status:
                     "자동 조치": ev.get("action", "-")
                 })
             st.dataframe(pd.DataFrame(diag_rows), width="stretch", hide_index=True)
+
+# ==========================================
