@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.12"
+APP_VERSION = "v9.13"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -1783,12 +1783,15 @@ def prefetch_kma_asos_batch(date_str, auth_key):
     sess = _get_kma_session()
     last_reason = "알수없음"
 
-    for attempt in range(2):
+    # 4개 지점 일괄응답은 응답량이 커 타임아웃이 반복될 수 있으므로 1회만 시도하고,
+    # 실패하면 호출자가 지점별 요청으로 복구한다.
+    for attempt in range(1):
         if _is_kma_down():
             last_reason = f"회로차단({_get_kma_down_reason()})"
             break
         try:
-            sc, txt = _http_get_text(sess, url, connect_to=5, read_to=16, hard_to=22)
+            _kma_rate_wait(0.5)
+            sc, txt = _http_get_text(sess, url, connect_to=5, read_to=10, hard_to=14)
             _record_kma_conn_success()
             if sc != 200:
                 last_reason = f"HTTP {sc}"
@@ -1832,7 +1835,7 @@ def prefetch_kma_asos_batch(date_str, auth_key):
                     return sec, ok_cnt, f"1회 일괄성공({stn_param})"
                 last_reason = "유효행 0건"
         except Exception as e:
-            last_reason = _format_req_error(e, 16)
+            last_reason = _format_req_error(e, 10)
             if _is_conn_error(e) and _record_kma_conn_failure(last_reason):
                 break
         if attempt == 0:
@@ -2006,7 +2009,38 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=5, max
         return 0.0, 0.0, 0, 0, 0, [], False
     t0 = time.time()
     deadline_ts = time.monotonic() + max_total_sec
-    asos_sec, asos_ok, _ = prefetch_kma_asos_batch(date_str, auth_key)
+    asos_sec, asos_ok, asos_msg = prefetch_kma_asos_batch(date_str, auth_key)
+    if asos_ok < len(ASOS_HUBS):
+        print(f"   ⚠️ ASOS 일괄수집 {asos_ok}/{len(ASOS_HUBS)}: {asos_msg} → 지점별 복구 시도", flush=True)
+    # 일괄 ASOS가 실패/부분수신이면 4개 거점만 개별 요청으로 보완한다.
+    # 일괄요청 실패 카운터가 아니라 최종 직접관측 캐시를 기준으로 성공 수를 산정한다.
+    if asos_ok < len(ASOS_HUBS) and not _is_kma_down():
+        fallback_t0 = time.time()
+        for reg in station_names:
+            info = JEJU_STATIONS.get(reg, {})
+            if info.get("type") != "ASOS":
+                continue
+            sid = info.get("stn")
+            with _LOCK:
+                already_ok = (sid, date_str) in _OBS_DIRECT_CACHE
+            if already_ok or _is_kma_down():
+                continue
+            _kma_rate_wait(0.5)
+            df_asos, msg_asos, _ = fetch_kma_obs_v8(
+                info, date_str, auth_key, reg,
+                deadline_ts=None, max_retries=1, read_to=10, hard_to=14
+            )
+            if df_asos.empty or "직접 관측" not in msg_asos:
+                print(f"   ⚠️ ASOS 개별복구 실패 {reg}[{sid}]: {msg_asos}", flush=True)
+        with _LOCK:
+            asos_ok = sum(
+                1 for sid in ASOS_HUBS
+                if (sid, date_str) in _OBS_DIRECT_CACHE
+                and not _OBS_DIRECT_CACHE[(sid, date_str)][0].empty
+            )
+        if asos_ok:
+            print(f"   🔁 ASOS 개별복구: 직접관측 {asos_ok}/{len(ASOS_HUBS)}개소 ({time.time()-fallback_t0:.1f}s)", flush=True)
+
     aws_list = [n for n in station_names if JEJU_STATIONS[n]["type"] != "ASOS"]
 
     if _is_kma_down():
@@ -2044,7 +2078,6 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=5, max
                     print(f"   ... KMA AWS 진행 {done_cnt}/{len(aws_list)} (직접 {aws_dir} · 보간 {aws_int} · 경과 {time.time()-t0:.1f}s)", flush=True)
 
     return time.time() - t0, asos_sec, asos_ok, aws_dir, aws_int, fail_logs, _is_kma_down()
-
 
 # ==========================================
 # [5. v9.11 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · 단독모델 거부 · Simplex 투영)]
@@ -3571,7 +3604,7 @@ if "--auto-update" in sys.argv:
     print(f"🛠️ [NASA 자동복구 진단] 상태: {nasa_diag_after['last_status']} | 권장단계: L{nasa_diag_after['recommended_level']} | 연속실패: {nasa_diag_after['consecutive_full_fails']}회 | 조치: {nasa_diag_after['last_action']}", flush=True)
 
     kma_sec, asos_sec, asos_ok, aws_dir, aws_int, aws_fails, kma_tripped = prefetch_kma_obs_batch(
-        target_stations, yesterday_str_batch, KMA_AUTH_KEY, max_workers=5, max_total_sec=240.0
+        target_stations, yesterday_str_batch, KMA_AUTH_KEY, max_workers=2, max_total_sec=240.0
     )
     aws_total = sum(1 for n in target_stations if JEJU_STATIONS[n]["type"] != "ASOS")
     aws_failed_cnt = max(0, aws_total - aws_dir - aws_int)
@@ -3677,7 +3710,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.11)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.13)]
 # ==========================================
 import streamlit as st
 
@@ -4170,3 +4203,5 @@ with tab_status:
                 })
             st.dataframe(pd.DataFrame(diag_rows), width="stretch", hide_index=True)
 
+
+# ===== [1/2부 끝 — 이 바로 아래에 2/2부를 이어 붙여넣으세요] =====
