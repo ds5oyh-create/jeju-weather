@@ -1,9 +1,9 @@
 {
-  "version": "v9.9",
-  "completed_at": "2026-11-29 20:55",
+  "version": "v9.11",
+  "completed_at": "2026-11-29 22:10",
   "schedule": "매일 KST 06:42",
   "station_count": 41,
-  "total_sec": 359.09,
+  "total_sec": 242.2,
   "overall": "fail",
   "steps": [
     {
@@ -20,7 +20,7 @@
       "level": "ok",
       "status": "✅ 정상",
       "detail": "41/41개소 적재 (전체 일괄 성공)",
-      "latency": "6.36s"
+      "latency": "6.00s"
     },
     {
       "step": "3. NASA 선행캐시",
@@ -28,15 +28,15 @@
       "level": "fail",
       "status": "❌ 미수신",
       "detail": "미수신(flx_Nx.20261128_00Z DAS ReadTimeout(15s))",
-      "latency": "48.15s"
+      "latency": "48.21s"
     },
     {
       "step": "4. 기상청 실측",
       "name": "전일(20261128) ASOS+AWS",
       "level": "warn",
       "status": "⚠️ 일부동결",
-      "detail": "ASOS 0/4 · AWS 직접 9/37 · 보간동결 0 · 실패 28",
-      "latency": "189.36s"
+      "detail": "ASOS 4/4 · AWS 직접 1/37 · 보간동결 36 · 실패 0",
+      "latency": "183.70s"
     },
     {
       "step": "5. 스냅샷 아카이브",
@@ -48,18 +48,18 @@
     },
     {
       "step": "6. 가중치 학습",
-      "name": "직접관측 채점 및 고정",
+      "name": "스냅샷+직접관측 채점",
       "level": "warn",
       "status": "⚠️ 일부동결",
-      "detail": "직접학습 12/41 · 당일갱신 17/41 (예외 0건)",
-      "latency": "115.21s"
+      "detail": "직접관측 5/41 · 당일갱신 17/41 (예외 0건)",
+      "latency": "4.28s"
     },
     {
       "step": "7. 임계값 보정",
       "name": "OOS 4단계 최적 임계값",
       "level": "ok",
-      "status": "✅ 고정완료",
-      "detail": "기본값유지(OOS검증우위) · 표본 7/7일 · 강수 282h · OOS F1 31.2%",
+      "status": "✅ OOS검증(기본값우위)",
+      "detail": "기본값유지(OOS4단계우위) · 표본 7/7일 · 강수 286h · OOS F1 29.6% · 최근OOS 2026-11-29 22:10",
       "latency": "-"
     }
   ]

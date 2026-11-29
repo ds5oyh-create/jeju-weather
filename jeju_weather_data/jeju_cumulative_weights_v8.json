@@ -238,7 +238,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 82.1,
-    "avg_rain_consensus_48h": 99.2,
+    "avg_rain_consensus_48h": 99.0,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -251,9 +251,11 @@
       "hours": 168,
       "wet_hours": 6,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 184,
     "lat": 33.5141,
@@ -484,7 +486,7 @@
           "obs_temp": 15.7,
           "fc_prob": 6.0,
           "fc_rain": 0.01,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 4.7
         },
         {
@@ -493,7 +495,7 @@
           "obs_temp": 15.2,
           "fc_prob": 7.0,
           "fc_rain": 0.04,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 5.1
         },
         {
@@ -502,7 +504,7 @@
           "obs_temp": 14.8,
           "fc_prob": 7.0,
           "fc_rain": 0.06,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 5.8
         },
         {
@@ -511,7 +513,7 @@
           "obs_temp": 14.4,
           "fc_prob": 7.0,
           "fc_rain": 0.03,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 6.0
         },
         {
@@ -520,7 +522,7 @@
           "obs_temp": 14.0,
           "fc_prob": 8.0,
           "fc_rain": 0.03,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 5.9
         },
         {
@@ -529,7 +531,7 @@
           "obs_temp": 13.2,
           "fc_prob": 9.0,
           "fc_rain": 0.03,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 4.6
         },
         {
@@ -538,7 +540,7 @@
           "obs_temp": 12.9,
           "fc_prob": 11.0,
           "fc_rain": 0.05,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 4.4
         },
         {
@@ -547,7 +549,7 @@
           "obs_temp": 12.9,
           "fc_prob": 13.0,
           "fc_rain": 0.05,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 7.1
         },
         {
@@ -556,7 +558,7 @@
           "obs_temp": 12.7,
           "fc_prob": 16.0,
           "fc_rain": 0.02,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 6.6
         },
         {
@@ -565,7 +567,7 @@
           "obs_temp": 13.1,
           "fc_prob": 20.0,
           "fc_rain": 0.08,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 5.0
         },
         {
@@ -574,7 +576,7 @@
           "obs_temp": 10.5,
           "fc_prob": 38.0,
           "fc_rain": 0.35,
-          "obs_rain": 0.4,
+          "obs_rain": null,
           "obs_wind": 8.3
         },
         {
@@ -583,7 +585,7 @@
           "obs_temp": 12.7,
           "fc_prob": 45.0,
           "fc_rain": 0.57,
-          "obs_rain": 0.3,
+          "obs_rain": null,
           "obs_wind": 6.4
         },
         {
@@ -592,7 +594,7 @@
           "obs_temp": 13.4,
           "fc_prob": 45.0,
           "fc_rain": 0.38,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 7.1
         },
         {
@@ -601,7 +603,7 @@
           "obs_temp": 13.7,
           "fc_prob": 38.0,
           "fc_rain": 0.28,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 8.7
         },
         {
@@ -610,7 +612,7 @@
           "obs_temp": 13.4,
           "fc_prob": 35.0,
           "fc_rain": 0.2,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 9.2
         },
         {
@@ -619,7 +621,7 @@
           "obs_temp": 12.2,
           "fc_prob": 38.0,
           "fc_rain": 0.29,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 9.3
         },
         {
@@ -628,7 +630,7 @@
           "obs_temp": 11.9,
           "fc_prob": 47.0,
           "fc_rain": 0.4,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 9.2
         },
         {
@@ -637,7 +639,7 @@
           "obs_temp": 11.6,
           "fc_prob": 46.0,
           "fc_rain": 0.2,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 9.0
         },
         {
@@ -646,7 +648,7 @@
           "obs_temp": 9.1,
           "fc_prob": 45.0,
           "fc_rain": 0.24,
-          "obs_rain": 0.7,
+          "obs_rain": null,
           "obs_wind": 8.2
         },
         {
@@ -655,7 +657,7 @@
           "obs_temp": 8.3,
           "fc_prob": 49.0,
           "fc_rain": 0.23,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 12.9
         },
         {
@@ -664,7 +666,7 @@
           "obs_temp": 8.8,
           "fc_prob": 49.0,
           "fc_rain": 0.2,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 8.5
         },
         {
@@ -673,7 +675,7 @@
           "obs_temp": 8.9,
           "fc_prob": 48.0,
           "fc_rain": 0.3,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 8.7
         },
         {
@@ -682,7 +684,7 @@
           "obs_temp": 9.5,
           "fc_prob": 48.0,
           "fc_rain": 0.33,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 9.7
         },
         {
@@ -691,7 +693,7 @@
           "obs_temp": 10.1,
           "fc_prob": 41.0,
           "fc_rain": 0.32,
-          "obs_rain": 0.0,
+          "obs_rain": null,
           "obs_wind": 8.6
         }
       ]
@@ -765,7 +767,10 @@
           "gem_seamless": 9.24
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "서귀포": {
     "created_date": "2026-11-19",
@@ -815,198 +820,198 @@
     "latest_metrics": {
       "ecmwf_ifs025": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 1.5,
-        "temp_bias": -1.5,
-        "rain_mae": 0.11,
-        "prob_brier": 0.19,
-        "wind_mae": 6.01,
-        "wind_bias": 6.01,
-        "score_temp": 8.7,
-        "score_prob": 5.5,
-        "score_rain": 8.2,
-        "score_wind": 4.5
+        "temp_mae": 1.48,
+        "temp_bias": -1.35,
+        "rain_mae": 0.16,
+        "prob_brier": 0.172,
+        "wind_mae": 6.12,
+        "wind_bias": 6.12,
+        "score_temp": 9.2,
+        "score_prob": 9.3,
+        "score_rain": 8.7,
+        "score_wind": 4.8
       },
       "ecmwf_ifs": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 2.82,
-        "temp_bias": -2.82,
-        "rain_mae": 0.09,
-        "prob_brier": 0.19,
-        "wind_mae": 1.48,
-        "wind_bias": 0.9,
-        "score_temp": 5.2,
-        "score_prob": 5.5,
-        "score_rain": 8.6,
-        "score_wind": 14.9
+        "temp_mae": 2.68,
+        "temp_bias": -2.68,
+        "rain_mae": 0.17,
+        "prob_brier": 0.172,
+        "wind_mae": 1.45,
+        "wind_bias": 0.82,
+        "score_temp": 5.7,
+        "score_prob": 9.3,
+        "score_rain": 8.5,
+        "score_wind": 16.2
       },
       "ecmwf_aifs025_single": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "강수환산",
-        "temp_mae": 0.78,
-        "temp_bias": -0.04,
-        "rain_mae": 0.17,
-        "prob_brier": 0.218,
-        "wind_mae": 5.72,
-        "wind_bias": 5.72,
-        "score_temp": 13.5,
-        "score_prob": 4.7,
-        "score_rain": 7.1,
-        "score_wind": 4.7
+        "temp_mae": 1.01,
+        "temp_bias": 0.11,
+        "rain_mae": 0.2,
+        "prob_brier": 0.22,
+        "wind_mae": 6.01,
+        "wind_bias": 6.01,
+        "score_temp": 12.1,
+        "score_prob": 8.5,
+        "score_rain": 8.0,
+        "score_wind": 4.9
       },
       "gfs_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 1.95,
-        "temp_bias": -1.95,
-        "rain_mae": 0.51,
-        "prob_brier": 0.26,
-        "wind_mae": 1.59,
-        "wind_bias": 1.22,
-        "score_temp": 7.1,
-        "score_prob": 4.5,
-        "score_rain": 4.1,
-        "score_wind": 14.1
+        "temp_mae": 1.75,
+        "temp_bias": -1.23,
+        "rain_mae": 0.43,
+        "prob_brier": 0.253,
+        "wind_mae": 2.17,
+        "wind_bias": 1.9,
+        "score_temp": 8.1,
+        "score_prob": 7.3,
+        "score_rain": 5.5,
+        "score_wind": 11.9
       },
       "nasa_geos_fp": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": false,
         "prob_mode": "강수환산",
-        "temp_mae": 3.24,
-        "temp_bias": -3.24,
-        "rain_mae": 0.02,
-        "prob_brier": 0.0,
-        "wind_mae": 2.71,
+        "temp_mae": 3.02,
+        "temp_bias": -3.0,
+        "rain_mae": 0.09,
+        "prob_brier": 0.182,
+        "wind_mae": 2.97,
         "wind_bias": 0.0,
-        "score_temp": 4.6,
-        "score_prob": 11.2,
-        "score_rain": 10.5,
-        "score_wind": 9.2
+        "score_temp": 5.2,
+        "score_prob": 9.5,
+        "score_rain": 10.3,
+        "score_wind": 9.1
       },
       "icon_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 0.57,
-        "temp_bias": -0.36,
-        "rain_mae": 0.0,
-        "prob_brier": 0.0,
-        "wind_mae": 5.56,
-        "wind_bias": 5.56,
-        "score_temp": 16.2,
-        "score_prob": 14.3,
-        "score_rain": 11.2,
+        "temp_mae": 0.8,
+        "temp_bias": -0.06,
+        "rain_mae": 0.08,
+        "prob_brier": 0.174,
+        "wind_mae": 6.01,
+        "wind_bias": 6.01,
+        "score_temp": 14.1,
+        "score_prob": 9.3,
+        "score_rain": 10.6,
         "score_wind": 4.9
       },
       "ukmo_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 3.21,
-        "temp_bias": -3.21,
-        "rain_mae": 0.13,
-        "prob_brier": 0.013,
-        "wind_mae": 2.46,
-        "wind_bias": 2.07,
-        "score_temp": 4.7,
-        "score_prob": 12.9,
-        "score_rain": 7.8,
-        "score_wind": 10.0
+        "temp_mae": 2.74,
+        "temp_bias": -2.73,
+        "rain_mae": 0.21,
+        "prob_brier": 0.152,
+        "wind_mae": 2.9,
+        "wind_bias": 2.61,
+        "score_temp": 5.6,
+        "score_prob": 10.0,
+        "score_rain": 7.9,
+        "score_wind": 9.3
       },
       "jma_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "강수환산",
-        "temp_mae": 1.0,
-        "temp_bias": -1.0,
-        "rain_mae": 0.07,
-        "prob_brier": 0.093,
-        "wind_mae": 3.77,
-        "wind_bias": 3.77,
-        "score_temp": 11.5,
-        "score_prob": 7.1,
-        "score_rain": 9.1,
-        "score_wind": 6.9
+        "temp_mae": 1.15,
+        "temp_bias": -0.67,
+        "rain_mae": 0.16,
+        "prob_brier": 0.219,
+        "wind_mae": 3.86,
+        "wind_bias": 3.86,
+        "score_temp": 11.1,
+        "score_prob": 8.5,
+        "score_rain": 8.7,
+        "score_wind": 7.3
       },
       "cma_grapes_global": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "강수환산",
-        "temp_mae": 2.01,
-        "temp_bias": -2.01,
-        "rain_mae": 0.0,
-        "prob_brier": 0.0,
-        "wind_mae": 2.65,
-        "wind_bias": 2.62,
-        "score_temp": 6.9,
-        "score_prob": 11.2,
-        "score_rain": 11.2,
-        "score_wind": 9.4
+        "temp_mae": 1.9,
+        "temp_bias": -1.58,
+        "rain_mae": 0.08,
+        "prob_brier": 0.182,
+        "wind_mae": 2.75,
+        "wind_bias": 2.73,
+        "score_temp": 7.6,
+        "score_prob": 9.5,
+        "score_rain": 10.6,
+        "score_wind": 9.7
       },
       "meteofrance_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "강수환산",
-        "temp_mae": 1.45,
-        "temp_bias": -1.35,
-        "rain_mae": 0.0,
-        "prob_brier": 0.0,
-        "wind_mae": 1.9,
-        "wind_bias": 1.9,
-        "score_temp": 8.9,
-        "score_prob": 11.2,
-        "score_rain": 11.2,
-        "score_wind": 12.3
+        "temp_mae": 1.37,
+        "temp_bias": -0.81,
+        "rain_mae": 0.08,
+        "prob_brier": 0.182,
+        "wind_mae": 1.93,
+        "wind_bias": 1.93,
+        "score_temp": 9.8,
+        "score_prob": 9.5,
+        "score_rain": 10.6,
+        "score_wind": 13.0
       },
       "gem_seamless": {
         "scored": true,
-        "eval_hours": 16,
+        "eval_hours": 22,
         "has_wind": true,
         "prob_mode": "자체확률",
-        "temp_mae": 0.86,
-        "temp_bias": -0.67,
-        "rain_mae": 0.0,
-        "prob_brier": 0.024,
-        "wind_mae": 2.77,
-        "wind_bias": 2.73,
-        "score_temp": 12.7,
-        "score_prob": 11.9,
-        "score_rain": 11.2,
-        "score_wind": 9.0
+        "temp_mae": 1.1,
+        "temp_bias": -0.14,
+        "rain_mae": 0.08,
+        "prob_brier": 0.171,
+        "wind_mae": 3.05,
+        "wind_bias": 3.01,
+        "score_temp": 11.4,
+        "score_prob": 9.4,
+        "score_rain": 10.6,
+        "score_wind": 8.9
       }
     },
     "obs_source": "지점 189 (ASOS 일괄 직접 관측)",
     "obs_summary": {
       "obs_date": "2026-11-28",
       "obs_hours": 24,
-      "rain_valid_hours": 18,
-      "wet_hours": 0,
+      "rain_valid_hours": 24,
+      "wet_hours": 5,
       "direct_obs": true,
       "temp_avg": 11.9,
       "temp_min": 6.6,
       "temp_max": 15.6,
-      "rain_sum": 0.0,
+      "rain_sum": 1.8,
       "wind_avg": 2.6,
       "wind_max": 4.3
     },
     "last_error_count": 0,
     "avg_confidence_48h": 80.5,
-    "avg_rain_consensus_48h": 97.3,
+    "avg_rain_consensus_48h": 97.1,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -1016,12 +1021,14 @@
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
       "days": 7,
-      "hours": 162,
-      "wet_hours": 4,
+      "hours": 168,
+      "wet_hours": 8,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 189,
     "lat": 33.2461,
@@ -1342,7 +1349,7 @@
           "obs_temp": 12.5,
           "fc_prob": 25.0,
           "fc_rain": 0.11,
-          "obs_rain": null,
+          "obs_rain": 0.0,
           "obs_wind": 3.8
         },
         {
@@ -1351,7 +1358,7 @@
           "obs_temp": 12.8,
           "fc_prob": 32.0,
           "fc_rain": 0.25,
-          "obs_rain": null,
+          "obs_rain": 0.1,
           "obs_wind": 2.5
         },
         {
@@ -1360,7 +1367,7 @@
           "obs_temp": 14.4,
           "fc_prob": 36.0,
           "fc_rain": 0.13,
-          "obs_rain": null,
+          "obs_rain": 0.0,
           "obs_wind": 3.8
         },
         {
@@ -1423,7 +1430,7 @@
           "obs_temp": 7.4,
           "fc_prob": 31.0,
           "fc_rain": 0.13,
-          "obs_rain": null,
+          "obs_rain": 0.8,
           "obs_wind": 2.4
         },
         {
@@ -1432,7 +1439,7 @@
           "obs_temp": 7.9,
           "fc_prob": 28.0,
           "fc_rain": 0.12,
-          "obs_rain": null,
+          "obs_rain": 0.2,
           "obs_wind": 3.0
         },
         {
@@ -1441,7 +1448,7 @@
           "obs_temp": 6.6,
           "fc_prob": 26.0,
           "fc_rain": 0.09,
-          "obs_rain": null,
+          "obs_rain": 0.6,
           "obs_wind": 1.4
         },
         {
@@ -1450,7 +1457,7 @@
           "obs_temp": 8.0,
           "fc_prob": 24.0,
           "fc_rain": 0.08,
-          "obs_rain": 0.0,
+          "obs_rain": 0.1,
           "obs_wind": 2.7
         },
         {
@@ -1504,20 +1511,20 @@
         "scored_cnt": 11,
         "top_model": "독일(DWD ICON)",
         "top_weight": 10.7,
-        "wet_hours": 0,
-        "rain_sum": 0.0,
+        "wet_hours": 5,
+        "rain_sum": 1.8,
         "daily_weights": {
-          "ecmwf_ifs025": 5.71,
-          "ecmwf_ifs": 5.9,
-          "ecmwf_aifs025_single": 5.08,
-          "gfs_seamless": 4.79,
-          "icon_seamless": 13.92,
-          "ukmo_seamless": 12.33,
-          "jma_seamless": 7.29,
-          "cma_grapes_global": 11.05,
-          "meteofrance_seamless": 11.17,
-          "gem_seamless": 11.8,
-          "nasa_geos_fp": 10.96
+          "ecmwf_ifs025": 9.18,
+          "ecmwf_ifs": 9.37,
+          "ecmwf_aifs025_single": 8.49,
+          "gfs_seamless": 7.34,
+          "icon_seamless": 9.33,
+          "ukmo_seamless": 9.77,
+          "jma_seamless": 8.58,
+          "cma_grapes_global": 9.48,
+          "meteofrance_seamless": 9.62,
+          "gem_seamless": 9.45,
+          "nasa_geos_fp": 9.39
         },
         "cum_weights": {
           "ecmwf_ifs025": 8.08,
@@ -1533,7 +1540,10 @@
           "gem_seamless": 9.56
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "성산": {
     "created_date": "2026-11-19",
@@ -1773,7 +1783,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 80.9,
-    "avg_rain_consensus_48h": 99.3,
+    "avg_rain_consensus_48h": 98.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -1786,9 +1796,11 @@
       "hours": 156,
       "wet_hours": 2,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 188,
     "lat": 33.3868,
@@ -2299,7 +2311,10 @@
           "gem_seamless": 9.92
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "고산": {
     "created_date": "2026-11-19",
@@ -2540,7 +2555,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 82.7,
-    "avg_rain_consensus_48h": 96.4,
+    "avg_rain_consensus_48h": 96.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -2553,9 +2568,11 @@
       "hours": 165,
       "wet_hours": 7,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 185,
     "lat": 33.2938,
@@ -3067,7 +3084,10 @@
           "gem_seamless": 9.21
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "애월": {
     "created_date": "2026-11-19",
@@ -3321,9 +3341,11 @@
       "hours": 144,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 893,
     "lat": 33.46592,
@@ -3801,7 +3823,10 @@
           "gem_seamless": 9.19
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "구좌": {
     "created_date": "2026-11-19",
@@ -4029,7 +4054,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 79.4,
-    "avg_rain_consensus_48h": 98.5,
+    "avg_rain_consensus_48h": 97.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -4042,9 +4067,11 @@
       "hours": 120,
       "wet_hours": 7,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 781,
     "lat": 33.5199,
@@ -4487,7 +4514,10 @@
         }
       ]
     },
-    "model_history": []
+    "model_history": [],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "한림": {
     "created_date": "2026-11-19",
@@ -4728,7 +4758,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 83.6,
-    "avg_rain_consensus_48h": 96.1,
+    "avg_rain_consensus_48h": 95.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -4736,14 +4766,16 @@
       "rain_likely": 0.5,
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
-      "mode": "기본값유지(OOS검증우위)",
+      "mode": "기본값유지(OOS4단계우위)",
       "days": 6,
       "hours": 144,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 31.2,
-      "pod_rain": 21.8,
-      "far_rain": 45.5
+      "f1_rain": 29.6,
+      "pod_rain": 20.3,
+      "far_rain": 45.5,
+      "oos_verified": true,
+      "oos_applied": false
     },
     "stn_id": 779,
     "lat": 33.39268,
@@ -5221,7 +5253,10 @@
           "gem_seamless": 9.33
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "대정": {
     "created_date": "2026-11-19",
@@ -5462,7 +5497,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 83.1,
-    "avg_rain_consensus_48h": 96.5,
+    "avg_rain_consensus_48h": 96.3,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -5475,9 +5510,11 @@
       "hours": 144,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 793,
     "lat": 33.24101,
@@ -5955,7 +5992,10 @@
           "gem_seamless": 9.44
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "표선": {
     "stn_id": 792,
@@ -6196,7 +6236,7 @@
       "wind_max": 3.4
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.2,
+    "avg_rain_consensus_48h": 98.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -6209,9 +6249,11 @@
       "hours": 144,
       "wet_hours": 9,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "lat": 33.36302,
     "lon": 126.81839,
@@ -6688,7 +6730,10 @@
           "gem_seamless": 9.03
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "성판악": {
     "created_date": "2026-11-19",
@@ -6942,9 +6987,11 @@
       "hours": 168,
       "wet_hours": 6,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 782,
     "lat": 33.38514,
@@ -7456,7 +7503,10 @@
           "gem_seamless": 9.1
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "윗세오름": {
     "created_date": "2026-11-19",
@@ -7710,9 +7760,11 @@
       "hours": 144,
       "wet_hours": 14,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 871,
     "lat": 33.3623,
@@ -8190,7 +8242,10 @@
           "gem_seamless": 9.24
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "우도": {
     "stn_id": 725,
@@ -8431,7 +8486,7 @@
       "wind_max": 10.1
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 98.5,
+    "avg_rain_consensus_48h": 97.7,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -8444,9 +8499,11 @@
       "hours": 144,
       "wet_hours": 7,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "lat": 33.52289,
     "lon": 126.95414,
@@ -8923,7 +8980,10 @@
           "gem_seamless": 9.0
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "추자도": {
     "created_date": "2026-11-19",
@@ -9177,9 +9237,11 @@
       "hours": 144,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 724,
     "lat": 33.95783,
@@ -9657,7 +9719,10 @@
           "gem_seamless": 9.53
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "상예": {
     "created_date": "2026-11-23",
@@ -9899,20 +9964,22 @@
     "last_error_count": 0,
     "avg_rain_consensus_48h": 89.5,
     "thresholds": {
-      "prob_watch": 26.5,
-      "prob_rain": 39.5,
+      "prob_watch": 30.0,
+      "prob_rain": 50.0,
       "rain_watch": 0.1,
       "rain_likely": 0.5,
-      "yes_watch_ratio": 0.37,
-      "yes_likely_ratio": 0.56,
-      "mode": "지역맞춤 자동보정(혼합·OOS)",
-      "days": 7,
-      "hours": 168,
+      "yes_watch_ratio": 0.3,
+      "yes_likely_ratio": 0.6,
+      "mode": "기본값유지(OOS검증우위)",
+      "days": 6,
+      "hours": 144,
       "wet_hours": 13,
       "val_days": 2,
-      "f1_rain": 20.0,
-      "pod_rain": 20.0,
-      "far_rain": 80.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 328,
     "lat": 33.2505,
@@ -10424,7 +10491,10 @@
           "gem_seamless": 9.76
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "산천단": {
     "created_date": "2026-11-23",
@@ -10664,7 +10734,7 @@
       "wind_max": 9.1
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.1,
+    "avg_rain_consensus_48h": 98.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -10673,13 +10743,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
-      "wet_hours": 9,
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 8,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 329,
     "lat": 33.44734,
@@ -11191,7 +11263,10 @@
           "gem_seamless": 9.35
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "대흘": {
     "created_date": "2026-11-23",
@@ -11431,7 +11506,7 @@
       "wind_max": 12.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.8,
+    "avg_rain_consensus_48h": 99.1,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -11440,13 +11515,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
-      "wet_hours": 6,
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 5,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 330,
     "lat": 33.50081,
@@ -11958,7 +12035,10 @@
           "gem_seamless": 8.91
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "제주색달": {
     "created_date": "2026-11-23",
@@ -12207,13 +12287,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 10,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 9,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 331,
     "lat": 33.29554,
@@ -12691,7 +12773,10 @@
           "gem_seamless": 9.84
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "마라도": {
     "created_date": "2026-11-23",
@@ -12940,13 +13025,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
-      "wet_hours": 6,
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 5,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 726,
     "lat": 33.12206,
@@ -13458,7 +13545,10 @@
           "gem_seamless": 9.68
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "유수암": {
     "created_date": "2026-11-23",
@@ -13707,13 +13797,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 9,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 8,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 727,
     "lat": 33.40986,
@@ -14191,7 +14283,10 @@
           "gem_seamless": 9.74
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "와산": {
     "created_date": "2026-11-23",
@@ -14431,7 +14526,7 @@
       "wind_max": 3.7
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.8,
+    "avg_rain_consensus_48h": 99.0,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -14440,13 +14535,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
+      "days": 5,
+      "hours": 120,
       "wet_hours": 5,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 751,
     "lat": 33.47934,
@@ -14924,7 +15021,10 @@
           "gem_seamless": 9.38
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "서광": {
     "created_date": "2026-11-23",
@@ -15173,13 +15273,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
+      "days": 6,
+      "hours": 144,
       "wet_hours": 10,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 752,
     "lat": 33.30456,
@@ -15691,7 +15793,10 @@
           "gem_seamless": 9.26
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "어리목": {
     "created_date": "2026-11-23",
@@ -15940,13 +16045,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 10,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 9,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 753,
     "lat": 33.39304,
@@ -16424,7 +16531,10 @@
           "gem_seamless": 9.62
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "제주남원": {
     "created_date": "2026-11-23",
@@ -16664,7 +16774,7 @@
       "wind_max": 5.4
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 98.5,
+    "avg_rain_consensus_48h": 97.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -16673,13 +16783,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
+      "days": 5,
+      "hours": 120,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 780,
     "lat": 33.27718,
@@ -17157,7 +17269,10 @@
           "gem_seamless": 9.25
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "가파도": {
     "created_date": "2026-11-23",
@@ -17406,13 +17521,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
+      "days": 6,
+      "hours": 144,
       "wet_hours": 6,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 855,
     "lat": 33.1733,
@@ -17924,7 +18041,10 @@
           "gem_seamless": 9.3
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "제주김녕": {
     "created_date": "2026-11-23",
@@ -18164,7 +18284,7 @@
       "wind_max": 6.4
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.2,
+    "avg_rain_consensus_48h": 98.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -18173,13 +18293,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
+      "days": 5,
+      "hours": 120,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 861,
     "lat": 33.55563,
@@ -18657,7 +18779,10 @@
           "gem_seamless": 9.15
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "송당": {
     "created_date": "2026-11-23",
@@ -18897,7 +19022,7 @@
       "wind_max": 4.7
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.2,
+    "avg_rain_consensus_48h": 98.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -18906,13 +19031,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 7,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 6,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 862,
     "lat": 33.47056,
@@ -19390,7 +19517,10 @@
           "gem_seamless": 9.08
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "외도": {
     "created_date": "2026-11-23",
@@ -19639,13 +19769,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
+      "days": 5,
+      "hours": 120,
       "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 863,
     "lat": 33.47688,
@@ -20123,7 +20255,10 @@
           "gem_seamless": 9.52
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "오등": {
     "created_date": "2026-11-23",
@@ -20363,7 +20498,7 @@
       "wind_max": 4.6
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.1,
+    "avg_rain_consensus_48h": 98.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -20372,13 +20507,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 4,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 3,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 865,
     "lat": 33.45766,
@@ -20856,7 +20993,10 @@
           "gem_seamless": 9.3
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "삼각봉": {
     "created_date": "2026-11-23",
@@ -21098,20 +21238,22 @@
     "last_error_count": 0,
     "avg_rain_consensus_48h": 99.2,
     "thresholds": {
-      "prob_watch": 26.5,
-      "prob_rain": 39.5,
+      "prob_watch": 30.0,
+      "prob_rain": 50.0,
       "rain_watch": 0.1,
       "rain_likely": 0.5,
-      "yes_watch_ratio": 0.27,
-      "yes_likely_ratio": 0.64,
-      "mode": "지역맞춤 자동보정(혼합·OOS)",
-      "days": 7,
-      "hours": 168,
-      "wet_hours": 23,
+      "yes_watch_ratio": 0.3,
+      "yes_likely_ratio": 0.6,
+      "mode": "기본값유지(OOS검증우위)",
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 21,
       "val_days": 2,
-      "f1_rain": 66.7,
-      "pod_rain": 100.0,
-      "far_rain": 50.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 867,
     "lat": 33.37694,
@@ -21623,7 +21765,10 @@
           "gem_seamless": 9.54
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "사제비": {
     "created_date": "2026-11-23",
@@ -21872,13 +22017,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 167,
+      "days": 6,
+      "hours": 143,
       "wet_hours": 10,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 868,
     "lat": 33.37598,
@@ -22390,7 +22537,10 @@
           "gem_seamless": 9.41
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "영실": {
     "created_date": "2026-11-23",
@@ -22639,13 +22789,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 10,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 9,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 869,
     "lat": 33.34832,
@@ -23123,7 +23275,10 @@
           "gem_seamless": 9.64
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "진달래밭": {
     "created_date": "2026-11-23",
@@ -23372,13 +23527,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 12,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 11,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 870,
     "lat": 33.36978,
@@ -23856,7 +24013,10 @@
           "gem_seamless": 9.65
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "새별오름": {
     "created_date": "2026-11-23",
@@ -24096,7 +24256,7 @@
       "wind_max": 11.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 97.0,
+    "avg_rain_consensus_48h": 97.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -24105,13 +24265,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
-      "wet_hours": 8,
+      "days": 6,
+      "hours": 144,
+      "wet_hours": 7,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 883,
     "lat": 33.36233,
@@ -24623,7 +24785,10 @@
           "gem_seamless": 9.07
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "한남": {
     "created_date": "2026-11-23",
@@ -24863,7 +25028,7 @@
       "wind_max": 4.3
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 99.0,
+    "avg_rain_consensus_48h": 98.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -24872,13 +25037,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 11,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 10,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 885,
     "lat": 33.33143,
@@ -25356,7 +25523,10 @@
           "gem_seamless": 9.39
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "제주가시리": {
     "created_date": "2026-11-23",
@@ -25596,7 +25766,7 @@
       "wind_max": 3.9
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 100.0,
+    "avg_rain_consensus_48h": 99.0,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -25605,13 +25775,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 8,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 7,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 890,
     "lat": 33.38535,
@@ -26089,7 +26261,10 @@
           "gem_seamless": 9.55
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "성산수산": {
     "created_date": "2026-11-23",
@@ -26329,7 +26504,7 @@
       "wind_max": 9.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 98.8,
+    "avg_rain_consensus_48h": 98.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -26338,13 +26513,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
+      "days": 6,
+      "hours": 144,
       "wet_hours": 12,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 892,
     "lat": 33.45011,
@@ -26856,7 +27033,10 @@
           "gem_seamless": 9.34
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "한라산남벽": {
     "created_date": "2026-11-23",
@@ -27105,13 +27285,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 2,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 1,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 965,
     "lat": 33.35237,
@@ -27589,7 +27771,10 @@
           "gem_seamless": 9.13
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "강정": {
     "created_date": "2026-11-23",
@@ -27814,7 +27999,7 @@
         "score_wind": 9.4
       }
     },
-    "obs_source": "지점 980 (1.1 AWS 매분자료 직접 관측·재시도성공)",
+    "obs_source": "지점 980 (1.1 AWS 매분자료 직접 관측)",
     "obs_summary": {
       "obs_date": "2026-11-28",
       "obs_hours": 24,
@@ -27838,13 +28023,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
+      "days": 6,
+      "hours": 144,
       "wet_hours": 10,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 980,
     "lat": 33.25992,
@@ -28356,7 +28543,10 @@
           "gem_seamless": 9.15
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "안덕화순": {
     "created_date": "2026-11-23",
@@ -28605,13 +28795,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
-      "wet_hours": 5,
+      "days": 5,
+      "hours": 120,
+      "wet_hours": 4,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 989,
     "lat": 33.25792,
@@ -29089,7 +29281,10 @@
           "gem_seamless": 9.34
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "낙천": {
     "created_date": "2026-11-23",
@@ -29329,7 +29524,7 @@
       "wind_max": 10.7
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 95.7,
+    "avg_rain_consensus_48h": 95.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -29338,13 +29533,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 7,
-      "hours": 168,
+      "days": 6,
+      "hours": 144,
       "wet_hours": 2,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 990,
     "lat": 33.31822,
@@ -29856,7 +30053,10 @@
           "gem_seamless": 8.78
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   },
   "제주금악": {
     "created_date": "2026-11-23",
@@ -30096,7 +30296,7 @@
       "wind_max": 3.6
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 97.7,
+    "avg_rain_consensus_48h": 97.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 50.0,
@@ -30105,13 +30305,15 @@
       "yes_watch_ratio": 0.3,
       "yes_likely_ratio": 0.6,
       "mode": "기본값유지(OOS검증우위)",
-      "days": 6,
-      "hours": 144,
+      "days": 5,
+      "hours": 120,
       "wet_hours": 8,
       "val_days": 2,
-      "f1_rain": 26.1,
-      "pod_rain": 16.7,
-      "far_rain": 40.0
+      "f1_rain": 31.2,
+      "pod_rain": 21.8,
+      "far_rain": 45.5,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "stn_id": 993,
     "lat": 33.34225,
@@ -30589,6 +30791,9 @@
           "gem_seamless": 9.55
         }
       }
-    ]
+    ],
+    "weight_origin_version": "legacy_unverified_pre_v9.11",
+    "weight_source_version": "legacy_unverified",
+    "snapshot_update_count": 0
   }
 }
