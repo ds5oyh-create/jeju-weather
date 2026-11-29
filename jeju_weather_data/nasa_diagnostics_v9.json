@@ -1,8 +1,8 @@
 {
   "recommended_level": 3,
-  "consecutive_full_fails": 8,
+  "consecutive_full_fails": 9,
   "consecutive_fast_ok": 0,
-  "last_run_at": "2026-11-29 22:44",
+  "last_run_at": "2026-11-30 07:28",
   "last_status": "실패(ReadTimeout)",
   "last_action": "메타데이터(.das) 접근 실패 → 기존 권장단계 L3 유지",
   "events": [
@@ -235,6 +235,17 @@
       "data_ms": 0,
       "result": "ReadTimeout",
       "detail": "flx_Nx.20261129_00Z DAS ReadTimeout(10s)",
+      "action": "메타데이터(.das) 접근 실패 → 기존 권장단계 L3 유지"
+    },
+    {
+      "time": "2026-11-30 07:28",
+      "level": 3,
+      "run": "-",
+      "files": 0,
+      "das_ms": 16295,
+      "data_ms": 0,
+      "result": "ReadTimeout",
+      "detail": "flx_Nx.20261129_12Z DAS ReadTimeout(10s)",
       "action": "메타데이터(.das) 접근 실패 → 기존 권장단계 L3 유지"
     }
   ]
