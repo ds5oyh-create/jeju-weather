@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.8 기본 설정]
+# [0. 시크릿 로더 및 v9.9 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.8"
+APP_VERSION = "v9.9"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -145,7 +145,7 @@ def _create_runtime_state():
         "ai_global_calls": [],
         "ai_hist_cache": {},
         "system_health": {
-            "storage_mode": f"✅ {APP_VERSION} Simplex투영 · KMA결측격리 · Brier분리 · OOS보정 · 웹Read-Only({BATCH_SCHEDULE_LABEL})",
+            "storage_mode": f"✅ {APP_VERSION} 동절기ASOS1h보강 · Simplex투영 · Brier분리 · OOS보정 · 웹Read-Only({BATCH_SCHEDULE_LABEL})",
             "storage_path": SAVE_DIR,
             "total_error_count": 0,
             "last_check_time": "-",
@@ -212,7 +212,7 @@ def _get_kma_session():
         _KMA_TLS.session = sess
     return sess
 
-def _kma_rate_wait(interval=0.2):
+def _kma_rate_wait(interval=0.35):
     with _KMA_RATE_LOCK:
         now = time.time()
         wait = interval - (now - _RT["kma_last_req_ts"])
@@ -931,7 +931,7 @@ def fetch_open_meteo_resilient(lat, lon, om_keys, past_days, now_kst, allow_emer
     return pd.DataFrame(), {}, {}, "❌ 통신실패", f"HTTP {last_code}: {last_reason}", ms, False
 
 # ==========================================
-# [3. NASA GEOS-FP (변수검증 · 강수 선형보간 번짐 차단 · :30 시각정렬 · 조건부 강등)]
+# [3. NASA GEOS-FP (scipy 무의존 ±1h 매핑 · 변수검증 · :30 시각정렬 · 조건부 강등)]
 # ==========================================
 _ENG_MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12}
 
@@ -1060,7 +1060,7 @@ def _nasa_grid_cell_for_coords(lat, lon):
     return lat_idx, lon_idx
 
 def _build_nasa_df_from_cell(times_iso, cell_dict, step_hours=6):
-    """기온·풍속만 선형 보간하고 강수량(prectot)은 선형 보간 금지(±1h 최근접만 허용)"""
+    """기온·풍속만 선형 보간, 강수량은 선형 보간 금지(순수 pandas ±1h 제한 매핑 · scipy 불필요)"""
     if not times_iso or not cell_dict:
         return pd.DataFrame(), False
     t_arr = cell_dict.get("t", [])
@@ -1491,7 +1491,7 @@ def fetch_nasa_geos_cache_only(lat, lon):
     return pd.DataFrame(), 0.0, miss_msg, False, 0, "MISSING"
 
 # ==========================================
-# [4. 기상청 수집 (데드락 해소 · 센서결측 NaN 격리 · 겨울철 ASOS 3시간 강수 방어)]
+# [4. 기상청 수집 (동절기 ASOS 1h 강수 보강 · AWS CSV 쉼표고정 · 회로차단 4회 완화)]
 # ==========================================
 def _is_conn_error(exc):
     return isinstance(exc, (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError))
@@ -1506,8 +1506,43 @@ def _format_req_error(exc, read_sec):
         return "ConnectionError"
     return f"{type(exc).__name__}:{str(exc)[:25]}"
 
-def _sanitize_asos_obs_df(raw_recs):
-    """ASOS 음수 결측(-99.x/-9.0) NaN 격리 및 겨울철 3시간 묶음 강수 방어"""
+def _fetch_aws_hourly_rain_for_asos(stn_id, date_str, auth_key):
+    """동절기 ASOS 3시간 묶음 보강: nph-aws2_min에서 정시 60분 강수량(RN-60m) 조회"""
+    if not auth_key or _is_kma_down():
+        return pd.Series(dtype=float)
+    url_m = (
+        f"https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min"
+        f"?tm1={date_str}0000&tm2={date_str}2300&stn={stn_id}&disp=1&help=0&authKey={auth_key}"
+    )
+    sess = _get_kma_session()
+    try:
+        _kma_rate_wait(0.35)
+        sc, txt = _http_get_text(sess, url_m, connect_to=5, read_to=16, hard_to=22)
+        _record_kma_conn_success()
+        if sc != 200 or len(txt.strip()) <= 40:
+            return pd.Series(dtype=float)
+        recs = {}
+        for ln in txt.split('\n'):
+            s = ln.strip()
+            if not s or s.startswith('#'):
+                continue
+            p = [x.strip() for x in s.split(',')] if ',' in s else s.split()
+            if len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12 and p[0].endswith('00'):
+                ot = pd.to_datetime(p[0], format='%Y%m%d%H%M', errors='coerce')
+                rn60 = pd.to_numeric(p[11], errors='coerce')
+                if pd.notnull(ot) and pd.notnull(rn60) and float(rn60) >= 0.0:
+                    recs[ot] = float(rn60)
+        return pd.Series(recs, dtype=float).sort_index() if recs else pd.Series(dtype=float)
+    except Exception:
+        return pd.Series(dtype=float)
+
+def _sanitize_asos_obs_df(raw_recs, stn_id=None, date_str=None, auth_key=""):
+    """
+    동절기(11~3월) ASOS 3시간 묶음 강수 대응:
+    1) 익일 00:00 포함 기준으로 3시간 묶음 판정 후 당일(00~23시)로 절단 (21~24시 누락 차단)
+    2) 묶음 감지 시 nph-aws2_min(RN-60m) 1시간 강수로 우선 대체
+    3) 대체 실패 시 비 온 시간만 날리지 않고 해당일 obs_rain 전체를 NaN 동결 (채점 역전 차단)
+    """
     if not raw_recs:
         return pd.DataFrame()
     df = pd.DataFrame(raw_recs).drop_duplicates('time').set_index('time').sort_index()
@@ -1526,17 +1561,21 @@ def _sanitize_asos_obs_df(raw_recs):
         if all_pos_on_3h and len(non_3h_idx) > 0 and (rn_raw.loc[non_3h_idx] < 0.0).all():
             winter_3h_bundled = True
 
+    if date_str:
+        day_start = pd.to_datetime(date_str, format='%Y%m%d')
+        day_end = day_start + pd.Timedelta(hours=23)
+        df = df[(df.index >= day_start) & (df.index <= day_end)]
+        if df.empty:
+            return pd.DataFrame()
+        rn_clean = rn_clean.reindex(df.index)
+        no_rep_mask = no_rep_mask.reindex(df.index, fill_value=False)
+
     if winter_3h_bundled:
-        ambiguous = set()
-        for ts in pos_times:
-            ambiguous.add(ts)
-            ambiguous.add(ts - pd.Timedelta(hours=1))
-            ambiguous.add(ts - pd.Timedelta(hours=2))
-        for ts in df.index:
-            if ts in ambiguous:
-                rn_clean.loc[ts] = np.nan
-            elif no_rep_mask.loc[ts]:
-                rn_clean.loc[ts] = 0.0
+        s_aws_rain = _fetch_aws_hourly_rain_for_asos(stn_id, date_str, auth_key) if (stn_id and date_str and auth_key) else pd.Series(dtype=float)
+        if len(s_aws_rain) >= MIN_EVAL_HOURS:
+            rn_clean = s_aws_rain.reindex(df.index)
+        else:
+            rn_clean = pd.Series(np.nan, index=df.index, dtype=float)
     else:
         rn_clean[no_rep_mask] = 0.0
 
@@ -1697,7 +1736,8 @@ def prefetch_kma_asos_batch(date_str, auth_key):
     t0 = time.time()
     hub_ids = sorted(ASOS_HUBS.keys())
     stn_param = ":".join(str(sid) for sid in hub_ids)
-    url = f"https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php?tm1={date_str}0000&tm2={date_str}2300&stn={stn_param}&help=0&authKey={auth_key}"
+    next_date_str = (datetime.strptime(date_str, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+    url = f"https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php?tm1={date_str}0000&tm2={next_date_str}0000&stn={stn_param}&help=0&authKey={auth_key}"
     sess = _get_kma_session()
     last_reason = "알수없음"
 
@@ -1706,9 +1746,8 @@ def prefetch_kma_asos_batch(date_str, auth_key):
             last_reason = f"회로차단({_get_kma_down_reason()})"
             break
         try:
-            sc, txt = _http_get_text(sess, url, connect_to=5, read_to=12, hard_to=18)
+            sc, txt = _http_get_text(sess, url, connect_to=5, read_to=16, hard_to=22)
             _record_kma_conn_success()
-            sec = time.time() - t0
             if sc != 200:
                 last_reason = f"HTTP {sc}"
             elif "auth" in txt.lower() and len(txt.strip()) < 200:
@@ -1731,10 +1770,15 @@ def prefetch_kma_asos_batch(date_str, auth_key):
                                 'rn_raw': float(rn) if pd.notnull(rn) else np.nan,
                                 'obs_wind': float(ws) if (pd.notnull(ws) and float(ws) >= 0.0) else np.nan
                             })
+                # 동절기 1시간 강수 보강(네트워크 호출 포함)은 락 밖에서 수행
+                sanitized_map = {
+                    sid: _sanitize_asos_obs_df(recs, stn_id=sid, date_str=date_str, auth_key=auth_key)
+                    for sid, recs in grouped.items() if recs
+                }
+                sec = time.time() - t0
                 ok_cnt = 0
                 with _LOCK:
-                    for sid, recs in grouped.items():
-                        dfr = _sanitize_asos_obs_df(recs)
+                    for sid, dfr in sanitized_map.items():
                         if not dfr.empty:
                             _OBS_DIRECT_CACHE[(sid, date_str)] = (dfr, f"지점 {sid} (ASOS 일괄 직접 관측)")
                             ok_cnt += 1
@@ -1747,7 +1791,7 @@ def prefetch_kma_asos_batch(date_str, auth_key):
                     return sec, ok_cnt, f"1회 일괄성공({stn_param})"
                 last_reason = "유효행 0건"
         except Exception as e:
-            last_reason = _format_req_error(e, 12)
+            last_reason = _format_req_error(e, 16)
             if _is_conn_error(e) and _record_kma_conn_failure(last_reason):
                 break
         if attempt == 0:
@@ -1764,7 +1808,7 @@ def prefetch_kma_asos_batch(date_str, auth_key):
     return sec, 0, last_reason
 
 def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None, max_retries=2, read_to=16, hard_to=22):
-    """KMA 실측 수집 (AWS 음수 결측값 -99.9/-9.0을 0.0이 아닌 NaN으로 엄격 격리)"""
+    """KMA 실측 수집 (AWS CSV 쉼표 파싱 고정 · 음수 결측 NaN 격리 · 동절기 ASOS 1h 강수 보강)"""
     if not auth_key:
         return pd.DataFrame(), "기상청 API 키 미설정 (Secrets에 KMA_AUTH_KEY 등록 필요)", 0.0
     stn_id = stn_info["stn"]
@@ -1797,7 +1841,8 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
     tm1, tm2 = f"{date_str}0000", f"{date_str}2300"
 
     if stn_info["type"] == "ASOS":
-        url = f"https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php?tm1={tm1}&tm2={tm2}&stn={stn_id}&help=0&authKey={auth_key}"
+        next_date_str = (datetime.strptime(date_str, "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+        url = f"https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php?tm1={tm1}&tm2={next_date_str}0000&stn={stn_id}&help=0&authKey={auth_key}"
         last_reason = "알수없음"
         for attempt in range(max_retries):
             if _is_kma_down():
@@ -1806,7 +1851,6 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
             try:
                 sc, txt = _http_get_text(sess, url, connect_to=5, read_to=read_to, hard_to=hard_to)
                 _record_kma_conn_success()
-                sec = time.time() - t0
                 if sc == 200:
                     recs = []
                     for ln in txt.split('\n'):
@@ -1823,7 +1867,8 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
                                     'rn_raw': float(rn) if pd.notnull(rn) else np.nan,
                                     'obs_wind': float(ws) if (pd.notnull(ws) and float(ws) >= 0.0) else np.nan
                                 })
-                    dfr = _sanitize_asos_obs_df(recs)
+                    dfr = _sanitize_asos_obs_df(recs, stn_id=stn_id, date_str=date_str, auth_key=auth_key)
+                    sec = time.time() - t0
                     if not dfr.empty:
                         msg = f"지점 {stn_id} (ASOS 직접 관측)"
                         with _LOCK:
@@ -1873,7 +1918,7 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
                 for ln in txt.split('\n'):
                     s = ln.strip()
                     if not s or s.startswith('#'): continue
-                    p = [x.strip() for x in s.replace(',', ' ').split() if x.strip()]
+                    p = [x.strip() for x in s.split(',')] if ',' in s else s.split()
                     if len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12 and p[0].endswith('00'):
                         ot = pd.to_datetime(p[0], format='%Y%m%d%H%M', errors='coerce')
                         ws10, ta, rn60 = pd.to_numeric(p[7], errors='coerce'), pd.to_numeric(p[8], errors='coerce'), pd.to_numeric(p[11], errors='coerce')
@@ -1961,7 +2006,7 @@ def prefetch_kma_obs_batch(station_names, date_str, auth_key, max_workers=2, max
 
 # ===== [1/2부 끝 — 이 바로 아래에 2/2부를 이어 붙여넣으세요] =====
 # ==========================================
-# [5. v9.8 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · Simplex 투영)]
+# [5. v9.9 공정 4중 채점 (동일 평가구간 교집합 · Brier 그룹분리 · Simplex 투영)]
 # ==========================================
 def evaluate_4way_fair(df_eval, candidate_models, df_obs, prob_source_map=None):
     """
@@ -2220,7 +2265,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.8 통합 파이프라인 (지연 10x 표기 수정 · 시간별/모델별 이력 저장 · 웹 Read-Only)]
+# [6. v9.9 통합 파이프라인 (보간 이력오염 차단 · 동절기 강수동결 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -2422,7 +2467,10 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             or history[matched_key].get("rule_version") != WEIGHT_RULE_VERSION
             or _station_changed(history[matched_key], stn_info)
         )
-        freeze_reason = "보간관측(학습동결)" if (not df_obs_y.empty and not direct_obs_used) else "관측미수신(가중치동결)"
+        freeze_reason = (
+            "보간관측(학습동결)" if (not df_obs_y.empty and not direct_obs_used)
+            else ("동절기강수미확보(학습동결)" if direct_obs_used else "관측미수신(가중치동결)")
+        )
 
         if need_init:
             eq_init = {m: round(100.0 / len(all_keys), 2) for m in all_keys}
@@ -2479,12 +2527,14 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         cum_weights = history[matched_key]["cumulative_weights"]
         prev_weights = history[matched_key]["prev_weights"]
 
-        h_recs = _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_weights)
-        if h_recs:
-            h_hist = history[matched_key].setdefault("hourly_history", {})
-            h_hist[yesterday_iso] = h_recs
-            cutoff_h = (today_date - timedelta(days=MODEL_HISTORY_KEEP_DAYS)).strftime("%Y-%m-%d")
-            history[matched_key]["hourly_history"] = {d: v for d, v in h_hist.items() if d >= cutoff_h}
+        # 직접 관측일 때만 시간별 실측 대조 이력 저장 (보간 ASOS 데이터로 AWS 실측 이력 오염 차단)
+        if direct_obs_used:
+            h_recs = _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_weights)
+            if h_recs:
+                h_hist = history[matched_key].setdefault("hourly_history", {})
+                h_hist[yesterday_iso] = h_recs
+                cutoff_h = (today_date - timedelta(days=MODEL_HISTORY_KEEP_DAYS)).strftime("%Y-%m-%d")
+                history[matched_key]["hourly_history"] = {d: v for d, v in h_hist.items() if d >= cutoff_h}
 
         if has_new_scores:
             m_hist = [x for x in history[matched_key].get("model_history", []) if x.get("date") != yesterday_iso]
@@ -2711,7 +2761,7 @@ def build_dynamic_qa_context(question, res):
             obs_t_vals = [x["obs_temp"] for x in saved_h if x.get("obs_temp") is not None]
             obs_r_vals = [(x["time"][11:13], x["obs_rain"]) for x in saved_h if x.get("obs_rain") is not None]
             obs_w_vals = [x["obs_wind"] for x in saved_h if x.get("obs_wind") is not None]
-            rain_h_txt = ", ".join(f"{hh}시({rv:.1f}mm)" for hh, rv in obs_r_vals if rv >= 0.1)[:120] or "무강수(0.0mm)"
+            rain_h_txt = ", ".join(f"{hh}시({rv:.1f}mm)" for hh, rv in obs_r_vals if rv >= 0.1)[:120] or ("무강수(0.0mm)" if obs_r_vals else "강수결측")
             rain_sum_v = sum(rv for _, rv in obs_r_vals) if obs_r_vals else np.nan
             lines.append(
                 f"- 저장된 기상청 실측 이력({len(saved_h)}시간): "
@@ -3221,7 +3271,7 @@ def format_status_report():
 # [7-C. 강화 자가검증 스위트 (--self-test)]
 # ==========================================
 def run_self_tests():
-    """핵심 수학·결측·보간·채점·파싱·재진입락 불변식을 오프라인 결정론적으로 검증"""
+    """핵심 수학·동절기결측·보간·채점·파싱·재진입락 불변식을 오프라인 결정론적으로 검증"""
     results = []
 
     def _check(name, cond, detail=""):
@@ -3243,29 +3293,28 @@ def run_self_tests():
         f"weights={w4}"
     )
 
-    # 2) KMA ASOS 결측(-99.9/-9.0) NaN 격리 및 겨울철 3시간 묶음 강수 방어
+    # 2) KMA ASOS 동절기 3시간 묶음강수 → 보강 미제공 시 해당일 obs_rain 전체 NaN 동결 (채점 역전 차단)
     winter_recs = []
-    for h in range(24):
-        ts = pd.Timestamp(f"2026-01-15 {h:02d}:00:00")
-        rn_v = 3.0 if h == 6 else -9.0
+    for h in range(25):
+        ts = pd.Timestamp("2026-01-15 00:00:00") + pd.Timedelta(hours=h)
+        rn_v = 3.0 if h in (6, 24) else -9.0
         ws_v = np.nan if h == 12 else 2.5
         winter_recs.append({"time": ts, "obs_temp": 5.0, "rn_raw": rn_v, "obs_wind": ws_v})
-    df_w_san = _sanitize_asos_obs_df(winter_recs)
+    df_w_san = _sanitize_asos_obs_df(winter_recs, date_str="20260115")
     _check(
-        "KMA 겨울철 3시간 묶음강수 격리 & 풍속결측 NaN 유지",
-        pd.isna(df_w_san.loc[pd.Timestamp("2026-01-15 06:00:00"), "obs_rain"])
-        and pd.isna(df_w_san.loc[pd.Timestamp("2026-01-15 05:00:00"), "obs_rain"])
-        and df_w_san.loc[pd.Timestamp("2026-01-15 15:00:00"), "obs_rain"] == 0.0
+        "KMA 동절기 3시간 묶음강수 전체동결 & 당일 24h 절단 & 풍속결측 NaN 유지",
+        len(df_w_san) == 24
+        and bool(df_w_san["obs_rain"].isna().all())
         and pd.isna(df_w_san.loc[pd.Timestamp("2026-01-15 12:00:00"), "obs_wind"]),
-        f"06h={df_w_san.loc[pd.Timestamp('2026-01-15 06:00:00'), 'obs_rain']}, 15h={df_w_san.loc[pd.Timestamp('2026-01-15 15:00:00'), 'obs_rain']}"
+        f"rows={len(df_w_san)}, rain_all_na={bool(df_w_san['obs_rain'].isna().all())}"
     )
 
-    # 3) NASA 강수 선형보간 번짐 차단
+    # 3) NASA 강수 선형보간 번짐 차단 (순수 pandas ±1h 제한 매핑 · scipy 불필요)
     nasa_times = ["2026-11-26 00:00", "2026-11-26 12:00", "2026-11-27 00:00"]
     df_n_test, _ = _build_nasa_df_from_cell(nasa_times, {"t": [10.0, 12.0, 10.0], "p": [0.0, 0.5, 0.0], "w": [None, None, None]}, step_hours=12)
     wet_pred_h = int((df_n_test["precipitation_probability_nasa_geos_fp"].fillna(0) >= 40.0).sum())
     _check(
-        "NASA 12h 강수 선형보간 번짐 차단",
+        "NASA 12h 강수 선형보간 번짐 차단 (scipy 무의존)",
         wet_pred_h <= 3 and pd.isna(df_n_test.loc[pd.Timestamp("2026-11-26 06:00:00"), "precipitation_nasa_geos_fp"]),
         f"wet_hours={wet_pred_h} (기대 <=3)"
     )
@@ -3467,7 +3516,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.8)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.9)]
 # ==========================================
 import streamlit as st
 
@@ -3574,7 +3623,7 @@ def _on_toggle_favorite(region_name):
             del st.query_params["fav"]
 
 st.markdown(f"### 🌴 제주도 지역별 맞춤형 기상 앙상블 {APP_VERSION}")
-st.caption(f"Simplex 투영 · KMA 결측격리 · Brier 분리 · OOS 보정 · 웹 Read-Only(KMA 0ms) · {BATCH_SCHEDULE_LABEL} 자동 고정")
+st.caption(f"동절기 ASOS 1h 보강 · Simplex 투영 · Brier 분리 · OOS 보정 · 웹 Read-Only(KMA 0ms) · {BATCH_SCHEDULE_LABEL} 자동 고정")
 
 tab_forecast, tab_ai, tab_status = st.tabs([
     "🌤️ 지역별 맞춤 예보",
