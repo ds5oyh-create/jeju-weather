@@ -1,0 +1,92 @@
+name: KMA AWS API Format Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-aws-format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Query one AWS station and inspect JSON format
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          from datetime import datetime, timedelta
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          auth_key = os.environ.get("KMA_AUTH_KEY", "").strip()
+          if not auth_key:
+              print("ERROR: KMA_AUTH_KEY secret is missing.")
+              sys.exit(1)
+
+          # Query a completed 30-minute interval, ending 2 hours before now (KST).
+          now = datetime.now(ZoneInfo("Asia/Seoul"))
+          end = (now - timedelta(hours=2)).replace(minute=0, second=0, microsecond=0)
+          start = end - timedelta(minutes=30)
+          params = {
+              "tm1": start.strftime("%Y%m%d%H%M"),
+              "tm2": end.strftime("%Y%m%d%H%M"),
+              "stn": "329",
+              "disp": "3",
+              "help": "1",
+              "authKey": auth_key,
+          }
+          endpoint = "https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min"
+          url = endpoint + "?" + urlencode(params)
+          request = Request(url, headers={"User-Agent": "JejuWeather-KMA-Format-Test/1.0"})
+
+          print("Target station: 329")
+          print("Requested KST interval:", params["tm1"], "-", params["tm2"])
+          print("Output mode: disp=3 (JSON), help=1")
+          try:
+              with urlopen(request, timeout=25) as response:
+                  status = response.status
+                  content_type = response.headers.get("Content-Type", "")
+                  body = response.read().decode("utf-8", errors="replace")
+          except HTTPError as exc:
+              status = exc.code
+              content_type = exc.headers.get("Content-Type", "")
+              body = exc.read().decode("utf-8", errors="replace")
+          except (URLError, TimeoutError) as exc:
+              print("REQUEST ERROR:", type(exc).__name__, str(exc)[:500])
+              sys.exit(1)
+
+          # Never print the credential, even if an error response echoes it.
+          body = body.replace(auth_key, "[REDACTED]")
+          print("HTTP status:", status)
+          print("Content-Type:", content_type)
+          print("Response bytes:", len(body.encode("utf-8")))
+
+          try:
+              payload = json.loads(body)
+          except json.JSONDecodeError:
+              print("Response is not valid JSON. Raw response (up to 6000 chars):")
+              print(body[:6000])
+              sys.exit(0 if status == 200 else 1)
+
+          print("JSON top-level type:", type(payload).__name__)
+          if isinstance(payload, dict):
+              print("JSON top-level keys:", list(payload.keys()))
+          print("JSON response (up to 8000 chars):")
+          rendered = json.dumps(payload, ensure_ascii=False, indent=2)
+          print(rendered[:8000])
+
+          if status != 200:
+              sys.exit(1)
+          PY
