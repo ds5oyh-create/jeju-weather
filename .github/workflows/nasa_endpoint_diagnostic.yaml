@@ -1,0 +1,54 @@
+name: NASA GEOS-FP Endpoint Diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Test NASA GEOS-FP endpoints (read-only)
+        run: |
+          python - <<'PY'
+          import requests, time
+          from urllib.parse import urlparse
+
+          base = "https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast"
+          tests = [
+              ("OPeNDAP directory", base),
+              ("Target collection latest DAS", f"{base}/tavg1_2d_flx_Nx.latest.das"),
+              ("Target collection latest DDS", f"{base}/tavg1_2d_flx_Nx.latest.dds"),
+              ("Target dated DAS 20261130_00Z", f"{base}/tavg1_2d_flx_Nx/tavg1_2d_flx_Nx.20261130_00.das"),
+              ("Peer collection SLV latest DAS", f"{base}/tavg1_2d_slv_Nx.latest.das"),
+              ("Peer collection MET latest DAS", f"{base}/inst3_2d_met_Nx.latest.das"),
+              ("NASA HTTPS forecast directory", "https://portal.nccs.nasa.gov/datashare/gmao_ops/pub/fp/forecast/"),
+          ]
+
+          s = requests.Session()
+          s.headers.update({"User-Agent": "JejuWeather-NASA-Diagnostic/1.0"})
+          for label, url in tests:
+              started = time.monotonic()
+              try:
+                  r = s.get(url, timeout=(6, 15), allow_redirects=True)
+                  elapsed = time.monotonic() - started
+                  body = r.content[:300].decode("utf-8", "replace").replace("\n", " ").replace("\r", " ")
+                  print(f"[{label}]")
+                  print(f"  status={r.status_code} elapsed={elapsed:.2f}s bytes={len(r.content)}")
+                  print(f"  final_url={r.url}")
+                  print(f"  content_type={r.headers.get('Content-Type','-')} server={r.headers.get('Server','-')}")
+                  print(f"  preview={body[:180]}")
+              except requests.exceptions.ConnectTimeout:
+                  print(f"[{label}] CONNECT_TIMEOUT elapsed={time.monotonic()-started:.2f}s")
+              except requests.exceptions.ReadTimeout:
+                  print(f"[{label}] READ_TIMEOUT elapsed={time.monotonic()-started:.2f}s")
+              except requests.exceptions.SSLError as e:
+                  print(f"[{label}] SSL_ERROR {type(e).__name__}: {str(e)[:180]}")
+              except requests.exceptions.ConnectionError as e:
+                  print(f"[{label}] CONNECTION_ERROR {type(e).__name__}: {str(e)[:180]}")
+              except Exception as e:
+                  print(f"[{label}] ERROR {type(e).__name__}: {str(e)[:180]}")
+          PY
