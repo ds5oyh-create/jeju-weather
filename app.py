@@ -1569,7 +1569,9 @@ def _fetch_aws_hourly_rain_for_asos(stn_id, date_str, auth_key):
             if not s or s.startswith('#'):
                 continue
             p = [x.strip() for x in s.split(',')] if ',' in s else s.split()
-            if len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12 and p[0].endswith('00'):
+            if (len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12
+                    and p[0].endswith('00') and p[1].isdigit()
+                    and int(p[1]) == int(stn_id)):
                 ot = pd.to_datetime(p[0], format='%Y%m%d%H%M', errors='coerce')
                 rn60 = pd.to_numeric(p[11], errors='coerce')
                 if pd.notnull(ot) and pd.notnull(rn60) and float(rn60) >= 0.0:
@@ -1963,7 +1965,9 @@ def fetch_kma_obs_v8(stn_info, date_str, auth_key, stn_name="", deadline_ts=None
                     s = ln.strip()
                     if not s or s.startswith('#'): continue
                     p = [x.strip() for x in s.split(',')] if ',' in s else s.split()
-                    if len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12 and p[0].endswith('00'):
+                    if (len(p) >= 12 and p[0].isdigit() and len(p[0]) == 12
+                            and p[0].endswith('00') and p[1].isdigit()
+                            and int(p[1]) == int(stn_id)):
                         ot = pd.to_datetime(p[0], format='%Y%m%d%H%M', errors='coerce')
                         ws10, ta, rn60 = pd.to_numeric(p[7], errors='coerce'), pd.to_numeric(p[8], errors='coerce'), pd.to_numeric(p[11], errors='coerce')
                         if pd.notnull(ot) and pd.notnull(ta) and -40.0 < float(ta) < 50.0:
