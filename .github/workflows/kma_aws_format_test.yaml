@@ -19,6 +19,7 @@ jobs:
           import json
           import os
           import sys
+          import time
           from datetime import datetime, timedelta
           from urllib.error import HTTPError, URLError
           from urllib.parse import urlencode
@@ -54,18 +55,30 @@ jobs:
                   headers={"User-Agent": "JejuWeather-KMA-Format-Test/1.0"},
               )
               print("\n==========", label, "disp=" + mode, "==========")
-              try:
-                  with urlopen(request, timeout=25) as response:
-                      status = response.status
-                      content_type = response.headers.get("Content-Type", "")
-                      body = response.read().decode("utf-8", errors="replace")
-              except HTTPError as exc:
-                  status = exc.code
-                  content_type = exc.headers.get("Content-Type", "")
-                  body = exc.read().decode("utf-8", errors="replace")
-              except (URLError, TimeoutError) as exc:
-                  safe_error = str(exc).replace(auth_key, "[REDACTED]")
-                  print("REQUEST ERROR:", type(exc).__name__, safe_error[:300])
+              last_error = None
+              for attempt in range(2):
+                  try:
+                      with urlopen(request, timeout=30) as response:
+                          status = response.status
+                          content_type = response.headers.get("Content-Type", "")
+                          body = response.read().decode("utf-8", errors="replace")
+                      last_error = None
+                      break
+                  except HTTPError as exc:
+                      status = exc.code
+                      content_type = exc.headers.get("Content-Type", "")
+                      body = exc.read().decode("utf-8", errors="replace")
+                      last_error = None
+                      break
+                  except (URLError, TimeoutError) as exc:
+                      last_error = exc
+                      if attempt == 0:
+                          print("Request timed out/failed; retrying once after 5 seconds.")
+                          time.sleep(5)
+
+              if last_error is not None:
+                  safe_error = str(last_error).replace(auth_key, "[REDACTED]")
+                  print("REQUEST ERROR after 2 attempts:", type(last_error).__name__, safe_error[:300])
                   failures.append(label)
                   continue
 
