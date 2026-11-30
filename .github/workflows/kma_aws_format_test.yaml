@@ -64,7 +64,8 @@ jobs:
               content_type = exc.headers.get("Content-Type", "")
               body = exc.read().decode("utf-8", errors="replace")
           except (URLError, TimeoutError) as exc:
-              print("REQUEST ERROR:", type(exc).__name__, str(exc)[:500])
+              safe_error = str(exc).replace(auth_key, "[REDACTED]")
+              print("REQUEST ERROR:", type(exc).__name__, safe_error[:300])
               sys.exit(1)
 
           # Never print the credential, even if an error response echoes it.
