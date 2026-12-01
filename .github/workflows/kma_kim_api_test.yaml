@@ -1,0 +1,146 @@
+name: KMA KIM API Read-only Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      tmfc:
+        description: "발표시각 UTC YYYYMMDDHH (AUTO=최근 발표시각부터 6시간 간격으로 탐색)"
+        required: false
+        default: "AUTO"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test-kim-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Test KIMG, KIMR and KIML time-series APIs (read-only)
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          REQUESTED_TMFC: ${{ inputs.tmfc }}
+        run: |
+          python -m pip install --quiet requests
+          python - <<'PY'
+          import os
+          import re
+          import sys
+          import time
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlencode
+
+          import requests
+
+          auth_key = os.environ.get("KMA_AUTH_KEY", "").strip()
+          if not auth_key:
+              print("ERROR: GitHub Actions secret KMA_AUTH_KEY is missing.")
+              sys.exit(1)
+
+          endpoint = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
+          requested = (os.environ.get("REQUESTED_TMFC") or "AUTO").strip().upper()
+
+          if requested == "AUTO":
+              now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+              latest_cycle = now.replace(hour=(now.hour // 6) * 6)
+              candidates = [
+                  (latest_cycle - timedelta(hours=6 * i)).strftime("%Y%m%d%H")
+                  for i in range(9)
+              ]
+              print("Issue time mode: AUTO (latest 6-hour cycle, searching back up to 48 hours)")
+          else:
+              if not re.fullmatch(r"\d{10}", requested):
+                  print("ERROR: tmfc must be AUTO or UTC YYYYMMDDHH.")
+                  sys.exit(1)
+              candidates = [requested]
+              print("Issue time mode: manual UTC", requested)
+
+          # These are the grid points / location in the three API examples
+          # submitted by the user. KIMR/KIML indices are passed unchanged.
+          tests = [
+              (
+                  "KIMR regional, 2 m temperature, grid (568,402), +0..24 h",
+                  {
+                      "group": "KIMR", "data": "U", "vars": "T2",
+                      "hf1": "0", "hf2": "24", "ix": "568", "iy": "402",
+                  },
+              ),
+              (
+                  "KIMG global, 850 hPa temperature, 127.5E 37.5N, +0..48 h / 3 h",
+                  {
+                      "group": "KIMG", "data": "P", "vars": "T",
+                      "lvl_lst": "850", "hf1": "0", "hf2": "48",
+                      "hf_int": "3", "lon": "127.5", "lat": "37.5",
+                  },
+              ),
+              (
+                  "KIML local, 2 m temperature, grid (717,715), +0..48 h",
+                  {
+                      "group": "KIML", "data": "U", "vars": "T2",
+                      "hf1": "0", "hf2": "48", "ix": "717", "iy": "715",
+                  },
+              ),
+          ]
+
+          session = requests.Session()
+          session.headers.update({"User-Agent": "JejuWeather-KIM-API-Test/1.0"})
+          selected = None
+          selected_results = None
+
+          def fetch(label, params):
+              query = dict(params)
+              query["tmfc"] = tmfc
+              query["authKey"] = auth_key
+              started = time.monotonic()
+              try:
+                  response = session.get(endpoint, params=query, timeout=(8, 35))
+                  elapsed = time.monotonic() - started
+                  body = response.text or ""
+                  # Never print request URLs, query strings, or the credential.
+                  safe_body = body.replace(auth_key, "[REDACTED]")
+                  lines = [line.strip() for line in safe_body.splitlines() if line.strip()]
+                  data_lines = [line for line in lines if not line.startswith("#")]
+                  error_markers = ("invalid auth", "authentication failed", "인증키", "인증 오류", "조회 실패")
+                  looks_like_error = any(marker in safe_body.lower() for marker in error_markers)
+                  ok = response.status_code == 200 and bool(body.strip()) and not looks_like_error
+                  print(f"  {label}: HTTP {response.status_code}, {elapsed:.2f}s, {len(response.content)} bytes")
+                  if response.status_code != 200 or not body.strip() or looks_like_error:
+                      print("    응답 미리보기:", " | ".join(lines[:3])[:500] if lines else "(empty)")
+                  else:
+                      print("    비주석 데이터 행:", len(data_lines))
+                      for line in lines[:5]:
+                          print("    " + line[:240])
+                  return {
+                      "ok": ok,
+                      "status": response.status_code,
+                      "bytes": len(response.content),
+                      "data_lines": len(data_lines),
+                  }
+              except requests.exceptions.Timeout:
+                  print(f"  {label}: TIMEOUT")
+              except requests.exceptions.RequestException as exc:
+                  print(f"  {label}: REQUEST_ERROR ({type(exc).__name__})")
+              except Exception as exc:
+                  print(f"  {label}: ERROR ({type(exc).__name__})")
+              return {"ok": False, "status": None, "bytes": 0, "data_lines": 0}
+
+          for tmfc in candidates:
+              print(f"\n========== 발표시각 UTC {tmfc} ==========")
+              results = []
+              for label, params in tests:
+                  results.append(fetch(label, params))
+              if all(item["ok"] for item in results):
+                  selected = tmfc
+                  selected_results = results
+                  break
+
+          if selected is None:
+              print("\nRESULT: No issue time returned successful responses from all three APIs.")
+              print("Check API approval scope, KMA_AUTH_KEY secret, issue-time availability, and grid parameters.")
+              sys.exit(1)
+
+          print(f"\nRESULT: All three APIs returned non-empty HTTP 200 responses for UTC {selected}.")
+          print("This confirms endpoint access and response delivery only; it does not yet validate")
+          print("grid locations, units, variable semantics, forecast accuracy, or KIM-LENS ensemble access.")
+          PY
