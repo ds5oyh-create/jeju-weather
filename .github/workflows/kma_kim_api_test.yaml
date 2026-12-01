@@ -80,7 +80,7 @@ jobs:
               },
               {
                   "name": "KIMG global T2",
-                  "group": "KIMG", "data": "U", "vars": "T2",
+                  "group": "KIMG", "data": "U", "vars": "t2m",
                   "hf1": "0", "hf2": "48", "hf_int": "3",
                   "distance_limit_km": 15.0,
               },
