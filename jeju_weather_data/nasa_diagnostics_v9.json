@@ -1,10 +1,10 @@
 {
   "recommended_level": 3,
-  "consecutive_full_fails": 11,
+  "consecutive_full_fails": 0,
   "consecutive_fast_ok": 0,
-  "last_run_at": "2026-12-01 07:47",
-  "last_status": "❌ 전단계실패(HTTP_504)",
-  "last_action": "일시 통신/HTTP 오류(HTTP_504) → 기존 권장단계 L3 유지",
+  "last_run_at": "2026-12-02 08:22",
+  "last_status": "✅ 성공(L3)",
+  "last_action": "L3 정상 수집 (54.6s)",
   "events": [
     {
       "time": "2026-11-23 16:34",
@@ -269,6 +269,17 @@
       "result": "HTTP_504",
       "detail": "flx_Nx.latest L3 HTTP 504",
       "action": "전 단계 실패"
+    },
+    {
+      "time": "2026-12-02 08:22",
+      "level": 3,
+      "run": "flx_Nx.latest",
+      "files": 5,
+      "das_ms": 340,
+      "data_ms": 54613,
+      "result": "SUCCESS",
+      "detail": "1/1격자 수신 (tlml,prectot)",
+      "action": "L3 정상 수집 (54.6s)"
     }
   ]
 }
