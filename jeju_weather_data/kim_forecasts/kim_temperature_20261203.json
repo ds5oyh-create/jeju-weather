@@ -1,0 +1,1821 @@
+{
+  "schema_version": 1,
+  "provider": "KMA APIHub API 30 nwp_nc_tser_down.php",
+  "collected_at_kst": "2026-12-03T08:34:58+09:00",
+  "issue_time_utc": "2026120218",
+  "units": {
+    "temperature_k": "K",
+    "temperature_c": "degC"
+  },
+  "models": {
+    "KIMR": {
+      "188": {
+        "station": {
+          "name": "성산",
+          "stn": 188,
+          "lat": 33.3868,
+          "lon": 126.8802
+        },
+        "grid_distance_km": 1.92,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 289.91,
+            "temperature_c": 16.76,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 1,
+            "valid_time_utc": "2026120219",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.39,
+            "temperature_c": 17.24,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 2,
+            "valid_time_utc": "2026120220",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.21,
+            "temperature_c": 17.06,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.25,
+            "temperature_c": 17.1,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 4,
+            "valid_time_utc": "2026120222",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.81,
+            "temperature_c": 17.66,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 5,
+            "valid_time_utc": "2026120223",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 291.06,
+            "temperature_c": 17.91,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 291.73,
+            "temperature_c": 18.58,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 7,
+            "valid_time_utc": "2026120301",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 291.95,
+            "temperature_c": 18.8,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 8,
+            "valid_time_utc": "2026120302",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 291.11,
+            "temperature_c": 17.96,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.24,
+            "temperature_c": 17.09,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 10,
+            "valid_time_utc": "2026120304",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 290.2,
+            "temperature_c": 17.05,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 11,
+            "valid_time_utc": "2026120305",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 289.83,
+            "temperature_c": 16.68,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 289.37,
+            "temperature_c": 16.22,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 13,
+            "valid_time_utc": "2026120307",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 288.38,
+            "temperature_c": 15.23,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 14,
+            "valid_time_utc": "2026120308",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 287.84,
+            "temperature_c": 14.69,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 287.07,
+            "temperature_c": 13.92,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 16,
+            "valid_time_utc": "2026120310",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 286.99,
+            "temperature_c": 13.84,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 17,
+            "valid_time_utc": "2026120311",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 286.36,
+            "temperature_c": 13.21,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 285.89,
+            "temperature_c": 12.74,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 19,
+            "valid_time_utc": "2026120313",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 285.61,
+            "temperature_c": 12.46,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 20,
+            "valid_time_utc": "2026120314",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 285.17,
+            "temperature_c": 12.02,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 284.89,
+            "temperature_c": 11.74,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 22,
+            "valid_time_utc": "2026120316",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 284.61,
+            "temperature_c": 11.46,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 23,
+            "valid_time_utc": "2026120317",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 284.39,
+            "temperature_c": 11.24,
+            "grid_distance_km": 1.92
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.90051,
+            "grid_lat": 33.38362,
+            "temperature_k": 284.31,
+            "temperature_c": 11.16,
+            "grid_distance_km": 1.92
+          }
+        ]
+      }
+    },
+    "KIMG": {
+      "184": {
+        "station": {
+          "name": "제주",
+          "stn": 184,
+          "lat": 33.5141,
+          "lon": 126.5297
+        },
+        "grid_distance_km": 6.79,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 287.73,
+            "temperature_c": 14.58,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 288.42,
+            "temperature_c": 15.27,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 287.58,
+            "temperature_c": 14.43,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 286.67,
+            "temperature_c": 13.52,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 285.28,
+            "temperature_c": 12.13,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 283.4,
+            "temperature_c": 10.25,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 281.89,
+            "temperature_c": 8.74,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 280.85,
+            "temperature_c": 7.7,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 280.41,
+            "temperature_c": 7.26,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 280.17,
+            "temperature_c": 7.02,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 283.0,
+            "temperature_c": 9.85,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 286.11,
+            "temperature_c": 12.96,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 286.11,
+            "temperature_c": 12.96,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 283.32,
+            "temperature_c": 10.17,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 283.5,
+            "temperature_c": 10.35,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 283.91,
+            "temperature_c": 10.76,
+            "grid_distance_km": 6.79
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.5,
+            "grid_lat": 33.45833,
+            "temperature_k": 285.08,
+            "temperature_c": 11.93,
+            "grid_distance_km": 6.79
+          }
+        ]
+      },
+      "185": {
+        "station": {
+          "name": "고산",
+          "stn": 185,
+          "lat": 33.2938,
+          "lon": 126.1628
+        },
+        "grid_distance_km": 0.43,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 290.71,
+            "temperature_c": 17.56,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 291.48,
+            "temperature_c": 18.33,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 290.97,
+            "temperature_c": 17.82,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 289.59,
+            "temperature_c": 16.44,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 289.16,
+            "temperature_c": 16.01,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 287.89,
+            "temperature_c": 14.74,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 287.1,
+            "temperature_c": 13.95,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 286.54,
+            "temperature_c": 13.39,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 286.44,
+            "temperature_c": 13.29,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 286.39,
+            "temperature_c": 13.24,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 286.86,
+            "temperature_c": 13.71,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 288.23,
+            "temperature_c": 15.08,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 288.79,
+            "temperature_c": 15.64,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 288.43,
+            "temperature_c": 15.28,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 288.82,
+            "temperature_c": 15.67,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 289.84,
+            "temperature_c": 16.69,
+            "grid_distance_km": 0.43
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.16666,
+            "grid_lat": 33.29167,
+            "temperature_k": 289.74,
+            "temperature_c": 16.59,
+            "grid_distance_km": 0.43
+          }
+        ]
+      },
+      "188": {
+        "station": {
+          "name": "성산",
+          "stn": 188,
+          "lat": 33.3868,
+          "lon": 126.8802
+        },
+        "grid_distance_km": 3.63,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 290.1,
+            "temperature_c": 16.95,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 290.09,
+            "temperature_c": 16.94,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 291.55,
+            "temperature_c": 18.4,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 292.01,
+            "temperature_c": 18.86,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 289.8,
+            "temperature_c": 16.65,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 287.54,
+            "temperature_c": 14.39,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 285.64,
+            "temperature_c": 12.49,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 284.37,
+            "temperature_c": 11.22,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 283.88,
+            "temperature_c": 10.73,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 283.63,
+            "temperature_c": 10.48,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 285.62,
+            "temperature_c": 12.47,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 288.57,
+            "temperature_c": 15.42,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 288.88,
+            "temperature_c": 15.73,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 287.23,
+            "temperature_c": 14.08,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 286.85,
+            "temperature_c": 13.7,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 286.91,
+            "temperature_c": 13.76,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 287.46,
+            "temperature_c": 14.31,
+            "grid_distance_km": 3.63
+          }
+        ]
+      },
+      "189": {
+        "station": {
+          "name": "서귀포",
+          "stn": 189,
+          "lat": 33.2461,
+          "lon": 126.5653
+        },
+        "grid_distance_km": 4.52,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 289.8,
+            "temperature_c": 16.65,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 290.2,
+            "temperature_c": 17.05,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 291.48,
+            "temperature_c": 18.33,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 292.12,
+            "temperature_c": 18.97,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 292.03,
+            "temperature_c": 18.88,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 289.48,
+            "temperature_c": 16.33,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 288.3,
+            "temperature_c": 15.15,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 286.99,
+            "temperature_c": 13.84,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 286.14,
+            "temperature_c": 12.99,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 285.92,
+            "temperature_c": 12.77,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 286.62,
+            "temperature_c": 13.47,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 288.62,
+            "temperature_c": 15.47,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 289.09,
+            "temperature_c": 15.94,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 287.91,
+            "temperature_c": 14.76,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 287.65,
+            "temperature_c": 14.5,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 287.63,
+            "temperature_c": 14.48,
+            "grid_distance_km": 4.52
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.58334,
+            "grid_lat": 33.20833,
+            "temperature_k": 288.26,
+            "temperature_c": 15.11,
+            "grid_distance_km": 4.52
+          }
+        ]
+      }
+    },
+    "KIML": {
+      "184": {
+        "station": {
+          "name": "제주",
+          "stn": 184,
+          "lat": 33.5141,
+          "lon": 126.5297
+        },
+        "grid_distance_km": 0.95,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.61,
+            "temperature_c": 16.46,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 1,
+            "valid_time_utc": "2026120219",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.48,
+            "temperature_c": 16.33,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 2,
+            "valid_time_utc": "2026120220",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.99,
+            "temperature_c": 15.84,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.33,
+            "temperature_c": 16.18,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 4,
+            "valid_time_utc": "2026120222",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.94,
+            "temperature_c": 16.79,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 5,
+            "valid_time_utc": "2026120223",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.98,
+            "temperature_c": 16.83,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 290.69,
+            "temperature_c": 17.54,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 7,
+            "valid_time_utc": "2026120301",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.8,
+            "temperature_c": 16.65,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 8,
+            "valid_time_utc": "2026120302",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 289.08,
+            "temperature_c": 15.93,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.65,
+            "temperature_c": 15.5,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 10,
+            "valid_time_utc": "2026120304",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.63,
+            "temperature_c": 15.48,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 11,
+            "valid_time_utc": "2026120305",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.82,
+            "temperature_c": 15.67,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.97,
+            "temperature_c": 14.82,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 13,
+            "valid_time_utc": "2026120307",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.67,
+            "temperature_c": 14.52,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 14,
+            "valid_time_utc": "2026120308",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.48,
+            "temperature_c": 14.33,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.99,
+            "temperature_c": 13.84,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 16,
+            "valid_time_utc": "2026120310",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.6,
+            "temperature_c": 13.45,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 17,
+            "valid_time_utc": "2026120311",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 285.53,
+            "temperature_c": 12.38,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 285.25,
+            "temperature_c": 12.1,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 19,
+            "valid_time_utc": "2026120313",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 285.14,
+            "temperature_c": 11.99,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 20,
+            "valid_time_utc": "2026120314",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 284.49,
+            "temperature_c": 11.34,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 284.29,
+            "temperature_c": 11.14,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 22,
+            "valid_time_utc": "2026120316",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 284.13,
+            "temperature_c": 10.98,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 23,
+            "valid_time_utc": "2026120317",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 283.79,
+            "temperature_c": 10.64,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 283.01,
+            "temperature_c": 9.86,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 25,
+            "valid_time_utc": "2026120319",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 282.61,
+            "temperature_c": 9.46,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 26,
+            "valid_time_utc": "2026120320",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 282.54,
+            "temperature_c": 9.39,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 282.42,
+            "temperature_c": 9.27,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 28,
+            "valid_time_utc": "2026120322",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 282.3,
+            "temperature_c": 9.15,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 29,
+            "valid_time_utc": "2026120323",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 282.86,
+            "temperature_c": 9.71,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 284.33,
+            "temperature_c": 11.18,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 31,
+            "valid_time_utc": "2026120401",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 285.37,
+            "temperature_c": 12.22,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 32,
+            "valid_time_utc": "2026120402",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.6,
+            "temperature_c": 13.45,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.31,
+            "temperature_c": 14.16,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 34,
+            "valid_time_utc": "2026120404",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.87,
+            "temperature_c": 14.72,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 35,
+            "valid_time_utc": "2026120405",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.2,
+            "temperature_c": 15.05,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.38,
+            "temperature_c": 15.23,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 37,
+            "valid_time_utc": "2026120407",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 288.34,
+            "temperature_c": 15.19,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 38,
+            "valid_time_utc": "2026120408",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.99,
+            "temperature_c": 14.84,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.87,
+            "temperature_c": 13.72,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 40,
+            "valid_time_utc": "2026120410",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.41,
+            "temperature_c": 13.26,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 41,
+            "valid_time_utc": "2026120411",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.39,
+            "temperature_c": 13.24,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.56,
+            "temperature_c": 13.41,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 43,
+            "valid_time_utc": "2026120413",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.69,
+            "temperature_c": 13.54,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 44,
+            "valid_time_utc": "2026120414",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 286.97,
+            "temperature_c": 13.82,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.12,
+            "temperature_c": 13.97,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 46,
+            "valid_time_utc": "2026120416",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.39,
+            "temperature_c": 14.24,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 47,
+            "valid_time_utc": "2026120417",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.72,
+            "temperature_c": 14.57,
+            "grid_distance_km": 0.95
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.51947,
+            "grid_lat": 33.51409,
+            "temperature_k": 287.95,
+            "temperature_c": 14.8,
+            "grid_distance_km": 0.95
+          }
+        ]
+      },
+      "188": {
+        "station": {
+          "name": "성산",
+          "stn": 188,
+          "lat": 33.3868,
+          "lon": 126.8802
+        },
+        "grid_distance_km": 0.36,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120218",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.75,
+            "temperature_c": 16.6,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 1,
+            "valid_time_utc": "2026120219",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.43,
+            "temperature_c": 16.28,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 2,
+            "valid_time_utc": "2026120220",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.25,
+            "temperature_c": 16.1,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120221",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.38,
+            "temperature_c": 16.23,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 4,
+            "valid_time_utc": "2026120222",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.6,
+            "temperature_c": 16.45,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 5,
+            "valid_time_utc": "2026120223",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 290.55,
+            "temperature_c": 17.4,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120300",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 292.09,
+            "temperature_c": 18.94,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 7,
+            "valid_time_utc": "2026120301",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 292.69,
+            "temperature_c": 19.54,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 8,
+            "valid_time_utc": "2026120302",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 291.91,
+            "temperature_c": 18.76,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120303",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 291.24,
+            "temperature_c": 18.09,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 10,
+            "valid_time_utc": "2026120304",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 290.75,
+            "temperature_c": 17.6,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 11,
+            "valid_time_utc": "2026120305",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 290.02,
+            "temperature_c": 16.87,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120306",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.46,
+            "temperature_c": 16.31,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 13,
+            "valid_time_utc": "2026120307",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.79,
+            "temperature_c": 15.64,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 14,
+            "valid_time_utc": "2026120308",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.62,
+            "temperature_c": 14.47,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120309",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 286.64,
+            "temperature_c": 13.49,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 16,
+            "valid_time_utc": "2026120310",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 286.1,
+            "temperature_c": 12.95,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 17,
+            "valid_time_utc": "2026120311",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 285.47,
+            "temperature_c": 12.32,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120312",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 284.74,
+            "temperature_c": 11.59,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 19,
+            "valid_time_utc": "2026120313",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 284.21,
+            "temperature_c": 11.06,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 20,
+            "valid_time_utc": "2026120314",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 283.69,
+            "temperature_c": 10.54,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120315",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 283.31,
+            "temperature_c": 10.16,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 22,
+            "valid_time_utc": "2026120316",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 282.82,
+            "temperature_c": 9.67,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 23,
+            "valid_time_utc": "2026120317",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 282.85,
+            "temperature_c": 9.7,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120318",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 282.07,
+            "temperature_c": 8.92,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 25,
+            "valid_time_utc": "2026120319",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 281.99,
+            "temperature_c": 8.84,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 26,
+            "valid_time_utc": "2026120320",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 282.62,
+            "temperature_c": 9.47,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 27,
+            "valid_time_utc": "2026120321",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 283.59,
+            "temperature_c": 10.44,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 28,
+            "valid_time_utc": "2026120322",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 282.71,
+            "temperature_c": 9.56,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 29,
+            "valid_time_utc": "2026120323",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 283.41,
+            "temperature_c": 10.26,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 30,
+            "valid_time_utc": "2026120400",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 285.34,
+            "temperature_c": 12.19,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 31,
+            "valid_time_utc": "2026120401",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 286.75,
+            "temperature_c": 13.6,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 32,
+            "valid_time_utc": "2026120402",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.88,
+            "temperature_c": 14.73,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 33,
+            "valid_time_utc": "2026120403",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.58,
+            "temperature_c": 15.43,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 34,
+            "valid_time_utc": "2026120404",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.92,
+            "temperature_c": 15.77,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 35,
+            "valid_time_utc": "2026120405",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.1,
+            "temperature_c": 15.95,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 36,
+            "valid_time_utc": "2026120406",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.12,
+            "temperature_c": 15.97,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 37,
+            "valid_time_utc": "2026120407",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.42,
+            "temperature_c": 16.27,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 38,
+            "valid_time_utc": "2026120408",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.85,
+            "temperature_c": 15.7,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 39,
+            "valid_time_utc": "2026120409",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.87,
+            "temperature_c": 14.72,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 40,
+            "valid_time_utc": "2026120410",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.3,
+            "temperature_c": 14.15,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 41,
+            "valid_time_utc": "2026120411",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.59,
+            "temperature_c": 14.44,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 42,
+            "valid_time_utc": "2026120412",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 287.92,
+            "temperature_c": 14.77,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 43,
+            "valid_time_utc": "2026120413",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.18,
+            "temperature_c": 15.03,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 44,
+            "valid_time_utc": "2026120414",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.17,
+            "temperature_c": 15.02,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 45,
+            "valid_time_utc": "2026120415",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.22,
+            "temperature_c": 15.07,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 46,
+            "valid_time_utc": "2026120416",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.42,
+            "temperature_c": 15.27,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 47,
+            "valid_time_utc": "2026120417",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 288.86,
+            "temperature_c": 15.71,
+            "grid_distance_km": 0.36
+          },
+          {
+            "lead_hour": 48,
+            "valid_time_utc": "2026120418",
+            "grid_lon": 126.87869,
+            "grid_lat": 33.38384,
+            "temperature_k": 289.34,
+            "temperature_c": 16.19,
+            "grid_distance_km": 0.36
+          }
+        ]
+      }
+    }
+  },
+  "coverage": [
+    {
+      "tmfc": "2026120218",
+      "successful_model_station_pairs": 7
+    }
+  ],
+  "quality_note": "Separate observationally unverified forecast dataset; not yet included in ensemble weights."
+}

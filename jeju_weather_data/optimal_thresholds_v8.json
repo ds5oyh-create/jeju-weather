@@ -1,22 +1,22 @@
 {
-  "updated_at": "2026-12-02 14:55",
+  "updated_at": "2026-12-03 08:40",
   "global": {
     "prob_watch": 30.0,
-    "prob_rain": 60.5,
+    "prob_rain": 50.0,
     "rain_watch": 0.1,
     "rain_likely": 0.5,
-    "yes_watch_ratio": 0.37,
-    "yes_likely_ratio": 0.64,
-    "mode": "제주통합 자동보정(스냅샷·OOS4)",
-    "days": 10,
-    "hours": 8553,
+    "yes_watch_ratio": 0.3,
+    "yes_likely_ratio": 0.6,
+    "mode": "기본값(검증구간강수부족)",
+    "days": 11,
+    "hours": 8936,
     "wet_hours": 315,
     "val_days": 3,
-    "f1_rain": 0.0,
-    "pod_rain": 0.0,
-    "far_rain": 0.0,
-    "oos_verified": true,
-    "oos_applied": true
+    "f1_rain": null,
+    "pod_rain": null,
+    "far_rain": null,
+    "oos_verified": false,
+    "oos_applied": false
   },
   "regions": {
     "제주": {
@@ -129,21 +129,21 @@
     },
     "한림": {
       "prob_watch": 30.0,
-      "prob_rain": 60.5,
+      "prob_rain": 50.0,
       "rain_watch": 0.1,
       "rain_likely": 0.5,
-      "yes_watch_ratio": 0.37,
-      "yes_likely_ratio": 0.64,
-      "mode": "제주통합 자동보정(스냅샷·OOS4)",
-      "days": 10,
-      "hours": 8553,
-      "wet_hours": 315,
+      "yes_watch_ratio": 0.3,
+      "yes_likely_ratio": 0.6,
+      "mode": "기본값(검증구간강수부족)",
+      "days": 9,
+      "hours": 216,
+      "wet_hours": 3,
       "val_days": 3,
-      "f1_rain": 0.0,
-      "pod_rain": 0.0,
-      "far_rain": 0.0,
-      "oos_verified": true,
-      "oos_applied": true
+      "f1_rain": null,
+      "pod_rain": null,
+      "far_rain": null,
+      "oos_verified": false,
+      "oos_applied": false
     },
     "대정": {
       "prob_watch": 30.0,
@@ -758,7 +758,7 @@
       "oos_applied": true
     }
   },
-  "oos_verified": true,
-  "oos_applied": true,
+  "oos_verified": false,
+  "oos_applied": false,
   "last_calibrated_at": "2026-12-02 14:55"
 }
