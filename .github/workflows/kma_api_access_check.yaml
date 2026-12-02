@@ -59,7 +59,24 @@ jobs:
 
           # Same deterministic KIMG surface-temperature query that previously
           # returned valid Jeju-area data in the repository's read-only test.
-          common = {
+          # Official KMA APIHub point-query parameters for standardized KIM NC.
+          point_params = {
+              "group": "KIMG",
+              "nwp": "NE57",
+              "data": "U",
+              "name": "t2m",
+              "tmfc": tmfc,
+              "hf": "0",
+              "disp": "A",
+              "help": "1",
+              "level": "0",
+              "lat": f"{lat:.5f}",
+              "lon": f"{lon:.5f}",
+              "authKey": key,
+          }
+          # Keep API 30 isolated; its parameter contract is not assumed to
+          # match the standardized NC endpoint.
+          series_params = {
               "group": "KIMG",
               "data": "U",
               "vars": "t2m",
@@ -72,17 +89,17 @@ jobs:
               "authKey": key,
           }
           endpoints = [
-              ("KIM 표준화 NC (28)", "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_xy_txt2_std"),
-              ("KIM 경량화 시계열 (30)", "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"),
+              ("KIM 표준화 NC (28, 위경도 지점 조회)", "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_pt_txt2_std", point_params),
+              ("KIM 경량화 시계열 (30, 기존 형식)", "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php", series_params),
           ]
 
           session = requests.Session()
           session.headers.update({"User-Agent": "JejuWeather-KMA-Access-Check/1.0"})
           failures = 0
 
-          for label, url in endpoints:
+          for label, url, params in endpoints:
               try:
-                  response = session.get(url, params=common, timeout=(8, 30))
+                  response = session.get(url, params=params, timeout=(8, 30))
                   body = (response.text or "").replace(key, "[REDACTED]")
                   lines = [
                       line.strip() for line in body.splitlines()
@@ -114,7 +131,7 @@ jobs:
                       print("  Response sample:", (body[:180] or "(empty)").replace("\\n", " "))
                       failures += 1
               except requests.RequestException as exc:
-                  print(f"ERROR: {label} — {type(exc).__name__}")
+                  print(f"ERROR: {label} — {type(exc).__name__}: {str(exc)[:160]}")
                   failures += 1
 
           if failures:
