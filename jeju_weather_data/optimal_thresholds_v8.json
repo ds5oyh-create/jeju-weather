@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-02 14:47",
+  "updated_at": "2026-12-02 14:55",
   "global": {
     "prob_watch": 30.0,
     "prob_rain": 60.5,
@@ -760,5 +760,5 @@
   },
   "oos_verified": true,
   "oos_applied": true,
-  "last_calibrated_at": "2026-12-02 14:47"
+  "last_calibrated_at": "2026-12-02 14:55"
 }

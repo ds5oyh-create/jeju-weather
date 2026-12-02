@@ -2,9 +2,9 @@
   "recommended_level": 3,
   "consecutive_full_fails": 0,
   "consecutive_fast_ok": 0,
-  "last_run_at": "2026-12-02 14:45",
+  "last_run_at": "2026-12-02 14:54",
   "last_status": "✅ 성공(L3)",
-  "last_action": "L3 정상 수집 (54.3s)",
+  "last_action": "L3 정상 수집 (51.0s)",
   "events": [
     {
       "time": "2026-11-23 16:34",
@@ -302,6 +302,17 @@
       "result": "SUCCESS",
       "detail": "1/1격자 수신 (tlml,prectot)",
       "action": "L3 정상 수집 (54.3s)"
+    },
+    {
+      "time": "2026-12-02 14:54",
+      "level": 3,
+      "run": "flx_Nx.latest",
+      "files": 3,
+      "das_ms": 489,
+      "data_ms": 51003,
+      "result": "SUCCESS",
+      "detail": "1/1격자 수신 (tlml,prectot)",
+      "action": "L3 정상 수집 (51.0s)"
     }
   ]
 }
