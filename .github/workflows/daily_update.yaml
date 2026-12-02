@@ -44,6 +44,8 @@ jobs:
 
       - name: 6. KIM 예보 vs ASOS 실측 정확도 검증 (읽기 전용)
         if: always()
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
         run: PYTHONUNBUFFERED=1 python -u scripts/kma_kim_verify.py
 
       - name: 7. 갱신된 장부·스냅샷·임계값·캐시·KIM 예보 안전 저장
