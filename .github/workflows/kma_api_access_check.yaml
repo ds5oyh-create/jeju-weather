@@ -1,0 +1,124 @@
+name: KMA API Access Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      tmfc:
+        description: "KIM 발표시각 UTC YYYYMMDDHH (기본값은 검증된 최근 주기)"
+        required: false
+        default: "2026120106"
+        type: string
+      station:
+        description: "검사 지점"
+        required: true
+        default: "제주"
+        type: choice
+        options:
+          - 제주
+          - 고산
+          - 성산
+          - 서귀포
+
+permissions:
+  contents: read
+
+jobs:
+  check-kma-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check KMA API access without exposing credentials
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          TMFC: ${{ inputs.tmfc }}
+          STATION_NAME: ${{ inputs.station }}
+        run: |
+          python -m pip install --quiet requests
+          python - <<'PY'
+          import os, re, sys
+          import requests
+
+          key = os.environ.get("KMA_AUTH_KEY", "").strip()
+          if not key:
+              print("RESULT: BLOCKED — GitHub Secret KMA_AUTH_KEY is missing.")
+              sys.exit(1)
+
+          tmfc = os.environ.get("TMFC", "").strip()
+          if not re.fullmatch(r"\d{10}", tmfc):
+              print("RESULT: BLOCKED — tmfc must be UTC YYYYMMDDHH.")
+              sys.exit(1)
+
+          stations = {
+              "제주": (126.5297, 33.5141),
+              "고산": (126.1628, 33.2938),
+              "성산": (126.8802, 33.3868),
+              "서귀포": (126.5653, 33.2461),
+          }
+          name = os.environ.get("STATION_NAME", "제주")
+          lon, lat = stations[name]
+
+          # Same deterministic KIMG surface-temperature query that previously
+          # returned valid Jeju-area data in the repository's read-only test.
+          common = {
+              "group": "KIMG",
+              "data": "U",
+              "vars": "t2m",
+              "hf1": "0",
+              "hf2": "6",
+              "hf_int": "3",
+              "tmfc": tmfc,
+              "lon": f"{lon:.5f}",
+              "lat": f"{lat:.5f}",
+              "authKey": key,
+          }
+          endpoints = [
+              ("KIM 표준화 NC (28)", "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_xy_txt2_std"),
+              ("KIM 경량화 시계열 (30)", "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"),
+          ]
+
+          session = requests.Session()
+          session.headers.update({"User-Agent": "JejuWeather-KMA-Access-Check/1.0"})
+          failures = 0
+
+          for label, url in endpoints:
+              try:
+                  response = session.get(url, params=common, timeout=(8, 30))
+                  body = (response.text or "").replace(key, "[REDACTED]")
+                  lines = [
+                      line.strip() for line in body.splitlines()
+                      if line.strip() and not line.lstrip().startswith("#")
+                  ]
+                  has_data = False
+                  for line in lines:
+                      fields = line.split()
+                      if len(fields) >= 6:
+                          try:
+                              xlon, xlat, value = map(float, fields[3:6])
+                              if -180 <= xlon <= 180 and -90 <= xlat <= 90 and xlon != -999 and xlat != -999 and abs(value) < 1e19:
+                                  has_data = True
+                                  break
+                          except ValueError:
+                              pass
+
+                  if response.status_code == 200 and has_data:
+                      print(f"PASS: {label} — HTTP 200, valid forecast row returned.")
+                  elif response.status_code in (401, 403):
+                      print(f"DENIED: {label} — HTTP {response.status_code}; key/permission likely unavailable.")
+                      failures += 1
+                  elif response.status_code == 200:
+                      print(f"INCONCLUSIVE: {label} — HTTP 200 but no valid forecast row. Check parameters, issue time, and approval.")
+                      print("  Response sample:", (lines[0][:180] if lines else (body[:180] or "(empty)")))
+                      failures += 1
+                  else:
+                      print(f"INCONCLUSIVE: {label} — HTTP {response.status_code}.")
+                      print("  Response sample:", (body[:180] or "(empty)").replace("\\n", " "))
+                      failures += 1
+              except requests.RequestException as exc:
+                  print(f"ERROR: {label} — {type(exc).__name__}")
+                  failures += 1
+
+          if failures:
+              print("SUMMARY: One or more checks failed or were inconclusive; this does not by itself prove the API is unapproved.")
+              sys.exit(1)
+          print("SUMMARY: Both KIM endpoints returned valid data. This confirms API access for this query, not forecast skill.")
+          PY
