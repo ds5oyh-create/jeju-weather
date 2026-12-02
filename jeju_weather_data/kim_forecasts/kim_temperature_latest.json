@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "KMA APIHub API 30 nwp_nc_tser_down.php",
-  "collected_at_kst": "2026-12-02T14:26:09+09:00",
+  "collected_at_kst": "2026-12-02T14:45:48+09:00",
   "issue_time_utc": "2026120200",
   "units": {
     "temperature_k": "K",

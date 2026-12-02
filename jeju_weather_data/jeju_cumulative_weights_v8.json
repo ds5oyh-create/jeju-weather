@@ -237,7 +237,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 82.1,
-    "avg_rain_consensus_48h": 86.3,
+    "avg_rain_consensus_48h": 86.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -247,7 +247,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -1762,7 +1762,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 80.5,
-    "avg_rain_consensus_48h": 88.8,
+    "avg_rain_consensus_48h": 88.7,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -1772,7 +1772,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -3297,7 +3297,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -4821,7 +4821,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -6336,7 +6336,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 83.3,
-    "avg_rain_consensus_48h": 90.4,
+    "avg_rain_consensus_48h": 90.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -6346,7 +6346,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -7827,7 +7827,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 79.4,
-    "avg_rain_consensus_48h": 89.4,
+    "avg_rain_consensus_48h": 89.7,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -7837,7 +7837,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -9318,7 +9318,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 83.6,
-    "avg_rain_consensus_48h": 91.9,
+    "avg_rain_consensus_48h": 91.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -10819,7 +10819,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -12300,7 +12300,7 @@
       "wind_max": 4.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 89.3,
+    "avg_rain_consensus_48h": 89.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -12310,7 +12310,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -13790,7 +13790,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 77.7,
-    "avg_rain_consensus_48h": 85.0,
+    "avg_rain_consensus_48h": 84.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -13800,7 +13800,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -15315,7 +15315,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 80.4,
-    "avg_rain_consensus_48h": 88.5,
+    "avg_rain_consensus_48h": 88.2,
     "thresholds": {
       "prob_watch": 26.5,
       "prob_rain": 46.5,
@@ -16806,7 +16806,7 @@
       "wind_max": 7.1
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 89.2,
+    "avg_rain_consensus_48h": 89.6,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -16816,7 +16816,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -18296,7 +18296,7 @@
     },
     "last_error_count": 0,
     "avg_confidence_48h": 85.0,
-    "avg_rain_consensus_48h": 94.0,
+    "avg_rain_consensus_48h": 94.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -18306,7 +18306,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -19786,7 +19786,7 @@
       "wind_max": 3.7
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 90.1,
+    "avg_rain_consensus_48h": 89.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -19796,7 +19796,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -21310,7 +21310,7 @@
       "wind_max": 3.2
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 85.0,
+    "avg_rain_consensus_48h": 85.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -21320,7 +21320,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -22834,7 +22834,7 @@
       "wind_max": 3.2
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 87.7,
+    "avg_rain_consensus_48h": 88.3,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -22844,7 +22844,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -24368,7 +24368,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -25848,7 +25848,7 @@
       "wind_max": 8.9
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 93.5,
+    "avg_rain_consensus_48h": 93.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -25858,7 +25858,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -27300,7 +27300,7 @@
       "wind_max": 8.2
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 84.7,
+    "avg_rain_consensus_48h": 85.1,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -27310,7 +27310,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -28790,7 +28790,7 @@
       "wind_max": 2.9
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 87.9,
+    "avg_rain_consensus_48h": 88.4,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -28800,7 +28800,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -30280,7 +30280,7 @@
       "wind_max": 3.1
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 92.6,
+    "avg_rain_consensus_48h": 92.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -30290,7 +30290,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -31804,7 +31804,7 @@
       "wind_max": 7.0
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 85.2,
+    "avg_rain_consensus_48h": 85.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -31814,7 +31814,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -33304,7 +33304,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -34784,7 +34784,7 @@
       "wind_max": 7.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 92.7,
+    "avg_rain_consensus_48h": 92.4,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -34794,7 +34794,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -36308,7 +36308,7 @@
       "wind_max": 4.0
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 89.1,
+    "avg_rain_consensus_48h": 89.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -36318,7 +36318,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -37798,7 +37798,7 @@
       "wind_max": 2.5
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 88.2,
+    "avg_rain_consensus_48h": 88.5,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -37808,7 +37808,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -39288,7 +39288,7 @@
       "wind_max": 4.6
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 85.8,
+    "avg_rain_consensus_48h": 86.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -39298,7 +39298,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -40778,7 +40778,7 @@
       "wind_max": 5.3
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 85.4,
+    "avg_rain_consensus_48h": 85.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -40788,7 +40788,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -42268,7 +42268,7 @@
       "wind_max": 4.2
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 84.7,
+    "avg_rain_consensus_48h": 84.3,
     "thresholds": {
       "prob_watch": 26.5,
       "prob_rain": 39.5,
@@ -43792,7 +43792,7 @@
       "wind_max": 5.1
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 84.8,
+    "avg_rain_consensus_48h": 84.9,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -43802,7 +43802,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -45326,7 +45326,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -46806,7 +46806,7 @@
       "wind_max": 8.2
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 88.2,
+    "avg_rain_consensus_48h": 87.8,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -46816,7 +46816,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -48306,7 +48306,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -49830,7 +49830,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -51310,7 +51310,7 @@
       "wind_max": 6.3
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 89.2,
+    "avg_rain_consensus_48h": 89.0,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -51320,7 +51320,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -52800,7 +52800,7 @@
       "wind_max": 6.0
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 88.9,
+    "avg_rain_consensus_48h": 89.2,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -52810,7 +52810,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -54324,7 +54324,7 @@
       "wind_max": 6.4
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 88.1,
+    "avg_rain_consensus_48h": 87.7,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -54334,7 +54334,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -55814,7 +55814,7 @@
       "wind_max": 4.8
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 88.6,
+    "avg_rain_consensus_48h": 88.0,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -55824,7 +55824,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -57338,7 +57338,7 @@
       "wind_max": 3.4
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 91.5,
+    "avg_rain_consensus_48h": 91.1,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -57348,7 +57348,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -58838,7 +58838,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
@@ -60352,7 +60352,7 @@
       "wind_max": 4.6
     },
     "last_error_count": 0,
-    "avg_rain_consensus_48h": 92.2,
+    "avg_rain_consensus_48h": 92.1,
     "thresholds": {
       "prob_watch": 30.0,
       "prob_rain": 60.5,
@@ -60362,7 +60362,7 @@
       "yes_likely_ratio": 0.64,
       "mode": "제주통합 자동보정(스냅샷·OOS4)",
       "days": 10,
-      "hours": 7617,
+      "hours": 8553,
       "wet_hours": 315,
       "val_days": 3,
       "f1_rain": 0.0,
