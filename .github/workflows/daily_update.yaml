@@ -42,7 +42,11 @@ jobs:
           echo "KMA_AUTH_KEY length: ${#KMA_AUTH_KEY}"
           PYTHONUNBUFFERED=1 python -u app.py --auto-update
 
-      - name: 6. 갱신된 장부·스냅샷·임계값·캐시·KIM 예보 안전 저장
+      - name: 6. KIM 예보 vs ASOS 실측 정확도 검증 (읽기 전용)
+        if: always()
+        run: PYTHONUNBUFFERED=1 python -u scripts/kma_kim_verify.py
+
+      - name: 7. 갱신된 장부·스냅샷·임계값·캐시·KIM 예보 안전 저장
         if: always()
         run: |
           if [ -d jeju_weather_data ]; then
