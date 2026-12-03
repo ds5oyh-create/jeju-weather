@@ -15,6 +15,7 @@ on:
         type: choice
         options:
           - failed_only
+          - compare
           - full
 
 permissions:
@@ -93,9 +94,16 @@ jobs:
                   sys.exit(1)
               candidates = [requested]
               print("Issue time mode: manual UTC", requested)
-          if scope not in ("failed_only", "full"):
-              print("ERROR: scope must be failed_only or full.")
+          if scope not in ("failed_only", "compare", "full"):
+              print("ERROR: scope must be failed_only, compare, or full.")
               sys.exit(1)
+          if scope == "compare" and requested == "AUTO":
+              print("ERROR: compare scope requires a manual tmfc for the current KIMR cycle (e.g. 2026120318).")
+              sys.exit(1)
+          print("Validation scope:", scope)
+          if scope == "compare":
+              print("Compare plan: KIMR T2 at all four stations for", requested,
+                    "| KIML T2 at all four stations for historical UTC 2026120106.")
           print("Validation scope:", scope)
 
           models = [
@@ -178,8 +186,7 @@ jobs:
                       invalid += 1
               return rows, invalid, malformed
 
-          # Focused KIML availability matrix for the same issue time:
-          # T2 at all four Jeju ASOS stations, plus RAIN at Seongsan.
+          # Focused KIML availability matrix retained for failed_only scope.
           focused_kiml_pairs = {
               ("KIML", 184, "T2"),  # 제주
               ("KIML", 185, "T2"),  # 고산
@@ -245,40 +252,50 @@ jobs:
                   print(f"  {model['name']} / {station['name']}: REQUEST_ERROR ({type(exc).__name__})")
               return False, None
 
-          selected = None
-          selected_jobs = [
-              (model, station, variable)
-              for model in models
-              for station in stations
-              for variable in model["variables"]
-              if scope == "full" or (model["group"], station["stn"], variable["code"]) in focused_kiml_pairs
-          ]
-          total_requests = len(selected_jobs)
-          for tmfc in candidates:
-              print(f"\n========== 발표시각 UTC {tmfc} ==========")
-              results = []
-              completed_requests = 0
-              for model, station, variable in selected_jobs:
-                  completed_requests += 1
-                  print(f"[{completed_requests}/{total_requests}] request: {model['group']} {station['name']} {variable['code']}")
-                  results.append(test_one(model, variable, station, tmfc))
-                  print(f"[{completed_requests}/{total_requests}] done")
-                  time.sleep(0.10)
-              if all(ok for ok, _ in results):
-                  selected = tmfc
-                  break
-              if requested != "AUTO":
-                  break
+          # Build explicit (model, station, variable, issue_time) jobs.
+          # compare: KIMR T2 uses the user-selected current cycle; KIML T2
+          # uses the known historical cycle 2026120106 for a like-for-like API check.
+          if scope == "compare":
+              kimr_t2 = next(m for m in models if m["group"] == "KIMR")
+              kiml_t2 = next(m for m in models if m["group"] == "KIML")
+              kimr_var = next(v for v in kimr_t2["variables"] if v["code"] == "T2")
+              kiml_var = next(v for v in kiml_t2["variables"] if v["code"] == "T2")
+              selected_jobs = (
+                  [(kimr_t2, st, kimr_var, requested) for st in stations]
+                  + [(kiml_t2, st, kiml_var, "2026120106") for st in stations]
+              )
+          else:
+              selected_jobs = [
+                  (model, station, variable, tmfc)
+                  for model in models
+                  for station in stations
+                  for variable in model["variables"]
+                  if scope == "full" or (model["group"], station["stn"], variable["code"]) in focused_kiml_pairs
+                  for tmfc in candidates
+              ]
 
-          if selected is None:
-              failed_count = sum(1 for ok, _ in results if not ok)
-              print(f"\nRESULT: FAILED — {failed_count}/{len(results)} requests had no valid rows, request errors, or an out-of-tolerance grid point.")
+          total_requests = len(selected_jobs)
+          results = []
+          for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs, start=1):
+              print(f"\\n[{index}/{total_requests}] request: {model['group']} {station['name']} {variable['code']} | UTC {job_tmfc}")
+              results.append(test_one(model, variable, station, job_tmfc))
+              print(f"[{index}/{total_requests}] done")
+              time.sleep(0.10)
+
+          failed_count = sum(1 for ok, _ in results if not ok)
+          if failed_count:
+              print(f"\\nRESULT: FAILED — {failed_count}/{len(results)} requests had no valid rows, request errors, or an out-of-tolerance grid point.")
               print("Partial missing forecast leads are reported separately and do not by themselves invalidate a response with valid rows.")
               print(f"Scope: {scope}; requests checked: {len(results)}")
               print("No production application, forecast weights, or training data were modified.")
               sys.exit(1)
 
-          print(f"\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values at UTC {selected}.")
+          if scope == "compare":
+              print("\\nRESULT: PASS — KIMR current-cycle and KIML historical-cycle T2 requests returned valid, geographically matched values at all four Jeju ASOS stations.")
+          elif scope == "failed_only":
+              print("\\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values.")
+          else:
+              print("\\nRESULT: PASS — full KIMR/KIMG/KIML validation returned valid, geographically matched values.")
           print("Wind speed can be derived from paired U10/V10 components: sqrt(U10^2 + V10^2).")
           print("RAIN/prec_acc are accumulated precipitation fields; do not interpret them as hourly increments without verifying accumulation reset/period semantics.")
           print("This is a location/API validation only; it does not establish forecast skill or authorize production integration.")
