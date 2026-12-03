@@ -22,6 +22,7 @@ on:
           - failed_only
           - compare
           - cycle_matrix
+          - retry_failed
           - full
 
 permissions:
@@ -92,11 +93,11 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if scope not in ("failed_only", "compare", "cycle_matrix", "full"):
-              print("ERROR: scope must be failed_only, compare, cycle_matrix, or full.")
+          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full"):
+              print("ERROR: scope must be failed_only, compare, cycle_matrix, retry_failed, or full.")
               sys.exit(1)
 
-          if scope == "cycle_matrix":
+          if scope in ("cycle_matrix", "retry_failed"):
               if requested_cycle_date:
                   cycle_date = requested_cycle_date
               else:
@@ -128,6 +129,8 @@ jobs:
                     "| KIML T2 at all four stations for historical UTC 2026120106.")
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
+          elif scope == "retry_failed":
+              print("Failed-request retry plan: KIMR 제주(184) 06 UTC; KIML 성산(188) 00/12 UTC; KIML 서귀포(189) 12 UTC.")
           print("Read-only: no production files or learned data will be changed.")
 
           models = [
@@ -240,9 +243,12 @@ jobs:
               started = time.monotonic()
               try:
                   response = None
-                  max_attempts = 2 if scope == "cycle_matrix" else 3
-                  request_timeout = (8, 22) if scope == "cycle_matrix" else (8, 35)
-                  retry_sleep = 2.0 if scope == "cycle_matrix" else 3.0
+                  if scope == "cycle_matrix":
+                      max_attempts, request_timeout, retry_sleep = 2, (8, 22), 2.0
+                  elif scope == "retry_failed":
+                      max_attempts, request_timeout, retry_sleep = 3, (8, 30), 2.0
+                  else:
+                      max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
                   for attempt in range(max_attempts):
                       try:
                           response = session.get(endpoint, params=params, timeout=request_timeout)
@@ -301,6 +307,18 @@ jobs:
                   for cycle in candidates:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
+          elif scope == "retry_failed":
+              kimr = next(m for m in models if m["group"] == "KIMR")
+              kiml = next(m for m in models if m["group"] == "KIML")
+              t2r = next(v for v in kimr["variables"] if v["code"] == "T2")
+              t2l = next(v for v in kiml["variables"] if v["code"] == "T2")
+              by_stn = {st["stn"]: st for st in stations}
+              selected_jobs = [
+                  (kimr, by_stn[184], t2r, candidates[1]),  # 제주, 06 UTC
+                  (kiml, by_stn[188], t2l, candidates[0]),  # 성산, 00 UTC
+                  (kiml, by_stn[188], t2l, candidates[2]),  # 성산, 12 UTC
+                  (kiml, by_stn[189], t2l, candidates[2]),  # 서귀포, 12 UTC
+              ]
           else:
               selected_jobs = [
                   (model, station, variable, tmfc)
@@ -314,7 +332,7 @@ jobs:
           total_requests = len(selected_jobs)
           results = []
           for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs, start=1):
-              print(f"\\n[{index}/{total_requests}] request: {model['group']} {station['name']} {variable['code']} | UTC {job_tmfc}")
+              print(f"\\n[{index}/{total_requests}] request: {model['group']} {station['name']}({station['stn']}) {variable['code']} | UTC {job_tmfc}")
               results.append(test_one(model, variable, station, job_tmfc))
               print(f"[{index}/{total_requests}] done")
               time.sleep(0.10)
@@ -343,6 +361,8 @@ jobs:
               print("\\nRESULT: PASS — KIMR current-cycle and KIML historical-cycle T2 requests returned valid, geographically matched values at all four Jeju ASOS stations.")
           elif scope == "cycle_matrix":
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
+          elif scope == "retry_failed":
+              print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
           elif scope == "failed_only":
               print("\\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values.")
           else:
