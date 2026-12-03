@@ -8,6 +8,11 @@ on:
         required: false
         default: "AUTO"
         type: string
+      cycle_date:
+        description: "cycle_matrix 대상 날짜 UTC YYYYMMDD (미입력 시 직전 UTC 날짜)"
+        required: false
+        default: ""
+        type: string
       scope:
         description: "검증 범위"
         required: true
@@ -16,6 +21,7 @@ on:
         options:
           - failed_only
           - compare
+          - cycle_matrix
           - full
 
 permissions:
@@ -24,7 +30,7 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
@@ -36,6 +42,7 @@ jobs:
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
+          REQUESTED_CYCLE_DATE: ${{ inputs.cycle_date }}
           REQUEST_SCOPE: ${{ inputs.scope }}
         run: |
           python - <<'PY'
@@ -44,6 +51,7 @@ jobs:
               print("requests is already available; skipping pip install.")
           except ImportError:
               import subprocess
+              import sys
               print("requests is missing; installing with bounded retries/timeouts.")
               subprocess.run(
                   [sys.executable, "-m", "pip", "install", "--quiet",
@@ -72,7 +80,8 @@ jobs:
               sys.exit(1)
 
           endpoint = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
-          requested = (os.environ.get("REQUESTED_TMFC") or "2026120306").strip().upper()
+          requested = (os.environ.get("REQUESTED_TMFC") or "AUTO").strip().upper()
+          requested_cycle_date = (os.environ.get("REQUESTED_CYCLE_DATE") or "").strip()
           scope = (os.environ.get("REQUEST_SCOPE") or "failed_only").strip().lower()
 
           # Four official ASOS reference sites already defined in app.py.
@@ -83,7 +92,22 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if requested == "AUTO":
+          if scope not in ("failed_only", "compare", "cycle_matrix", "full"):
+              print("ERROR: scope must be failed_only, compare, cycle_matrix, or full.")
+              sys.exit(1)
+
+          if scope == "cycle_matrix":
+              if requested_cycle_date:
+                  cycle_date = requested_cycle_date
+              else:
+                  cycle_date = (datetime.now(timezone.utc).date() - timedelta(days=1)).strftime("%Y%m%d")
+              if not re.fullmatch(r"\d{8}", cycle_date):
+                  print("ERROR: cycle_date must be UTC YYYYMMDD.")
+                  sys.exit(1)
+              candidates = [cycle_date + hour for hour in ("00", "06", "12", "18")]
+              print("Official-cycle matrix date (UTC):", cycle_date)
+              print("Official KIM cycles (UTC):", ", ".join(candidates))
+          elif requested == "AUTO":
               now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
               latest_cycle = now.replace(hour=(now.hour // 6) * 6)
               candidates = [latest_cycle.strftime("%Y%m%d%H")]
@@ -94,17 +118,17 @@ jobs:
                   sys.exit(1)
               candidates = [requested]
               print("Issue time mode: manual UTC", requested)
-          if scope not in ("failed_only", "compare", "full"):
-              print("ERROR: scope must be failed_only, compare, or full.")
-              sys.exit(1)
+
           if scope == "compare" and requested == "AUTO":
-              print("ERROR: compare scope requires a manual tmfc for the current KIMR cycle (e.g. 2026120318).")
+              print("ERROR: compare scope requires a manual tmfc for the current KIMR cycle.")
               sys.exit(1)
           print("Validation scope:", scope)
           if scope == "compare":
               print("Compare plan: KIMR T2 at all four stations for", requested,
                     "| KIML T2 at all four stations for historical UTC 2026120106.")
-          print("Validation scope:", scope)
+          elif scope == "cycle_matrix":
+              print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
+          print("Read-only: no production files or learned data will be changed.")
 
           models = [
               {
@@ -181,7 +205,7 @@ jobs:
                       and math.isfinite(value) and abs(value) < 1.0e19
                   )
                   if valid:
-                      rows.append({"lead": lead, "lon": lon, "lat": lat, "value": value, "raw": line})
+                      rows.append({"cycle": cycle, "lead": lead, "lon": lon, "lat": lat, "value": value, "raw": line})
                   else:
                       invalid += 1
               return rows, invalid, malformed
@@ -216,32 +240,37 @@ jobs:
               started = time.monotonic()
               try:
                   response = None
-                  for attempt in range(3):
+                  max_attempts = 2 if scope == "cycle_matrix" else 3
+                  request_timeout = (8, 22) if scope == "cycle_matrix" else (8, 35)
+                  retry_sleep = 2.0 if scope == "cycle_matrix" else 3.0
+                  for attempt in range(max_attempts):
                       try:
-                          response = session.get(endpoint, params=params, timeout=(8, 35))
+                          response = session.get(endpoint, params=params, timeout=request_timeout)
                           break
                       except requests.exceptions.Timeout:
-                          if attempt >= 2:
+                          if attempt >= max_attempts - 1:
                               raise
-                          print(f"  {model['name']} / {station['name']} / {variable['code']}: timeout on attempt {attempt + 1}; retrying ({attempt + 2}/3)")
-                          time.sleep(3.0)
+                          print(f"  {model['name']} / {station['name']} / {variable['code']}: timeout on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
+                          time.sleep(retry_sleep)
                   elapsed = time.monotonic() - started
                   body = (response.text or "").replace(auth_key, "[REDACTED]")
                   rows, invalid, malformed = parse_rows(body)
-                  if not rows:
-                      print(f"  {model['name']} / {station['name']} / {variable['label']} ({variable['code']}): HTTP {response.status_code}, {elapsed:.2f}s, 유효값 0, 결측 {invalid}, 형식오류 {malformed}")
+                  matching_rows = [row for row in rows if row["cycle"] == tmfc]
+                  cycle_mismatch = len(rows) - len(matching_rows)
+                  if not matching_rows:
+                      print(f"  {model['name']} / {station['name']} / {variable['label']} ({variable['code']}), 요청 UTC {tmfc}: HTTP {response.status_code}, {elapsed:.2f}s, 요청주기 일치 유효값 0, 다른 주기 유효행 {cycle_mismatch}, 결측 {invalid}, 형식오류 {malformed}")
                       for line in [x.strip() for x in body.splitlines() if x.strip() and not x.strip().startswith("#")][:2]:
                           print("    SAMPLE:", line[:220])
                       return False, None
-
+                  rows = matching_rows
                   first = rows[0]
                   dist = distance_km(station["lat"], station["lon"], first["lat"], first["lon"])
                   nearest = dist <= model["distance_limit_km"]
                   ok = response.status_code == 200 and nearest
                   print(
                       f"  {model['name']} / {station['name']}({station['stn']}) / {variable['label']} ({variable['code']}, {variable['unit']}): "
-                      f"HTTP {response.status_code}, {elapsed:.2f}s, 유효 {len(rows)}, "
-                      f"결측 {invalid}, 격자좌표=({first['lat']:.5f},{first['lon']:.5f}), "
+                      f"HTTP {response.status_code}, {elapsed:.2f}s, 요청주기 일치 유효 {len(rows)}, "
+                      f"다른 주기 유효행 {cycle_mismatch}, 결측 {invalid}, 격자좌표=({first['lat']:.5f},{first['lon']:.5f}), "
                       f"관측소 거리={dist:.2f}km, 좌표검증={'PASS' if nearest else 'CHECK'}"
                   )
                   print("    VALID:", first["raw"][:220])
@@ -264,6 +293,14 @@ jobs:
                   [(kimr_t2, st, kimr_var, requested) for st in stations]
                   + [(kiml_t2, st, kiml_var, "2026120106") for st in stations]
               )
+          elif scope == "cycle_matrix":
+              selected_jobs = []
+              for group in ("KIMR", "KIML"):
+                  model = next(m for m in models if m["group"] == group)
+                  variable = next(v for v in model["variables"] if v["code"] == "T2")
+                  for cycle in candidates:
+                      for station in stations:
+                          selected_jobs.append((model, station, variable, cycle))
           else:
               selected_jobs = [
                   (model, station, variable, tmfc)
@@ -282,6 +319,18 @@ jobs:
               print(f"[{index}/{total_requests}] done")
               time.sleep(0.10)
 
+          if scope == "cycle_matrix":
+              print("\\nOFFICIAL-CYCLE MATRIX SUMMARY (successful stations / 4):")
+              for group in ("KIMR", "KIML"):
+                  for cycle in candidates:
+                      indexes = [
+                          i for i, job in enumerate(selected_jobs)
+                          if job[0]["group"] == group and job[3] == cycle
+                      ]
+                      passed = sum(1 for i in indexes if results[i][0])
+                      print(f"  {group} {cycle} UTC: {passed}/4")
+              print("Note: this is an availability snapshot at test time, not a guaranteed publication-delay measurement.")
+
           failed_count = sum(1 for ok, _ in results if not ok)
           if failed_count:
               print(f"\\nRESULT: FAILED — {failed_count}/{len(results)} requests had no valid rows, request errors, or an out-of-tolerance grid point.")
@@ -292,6 +341,8 @@ jobs:
 
           if scope == "compare":
               print("\\nRESULT: PASS — KIMR current-cycle and KIML historical-cycle T2 requests returned valid, geographically matched values at all four Jeju ASOS stations.")
+          elif scope == "cycle_matrix":
+              print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "failed_only":
               print("\\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values.")
           else:
