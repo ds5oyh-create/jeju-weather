@@ -84,6 +84,9 @@ jobs:
 
           if now < cycle_time:
               wait_seconds = (cycle_time - now).total_seconds()
+              if wait_seconds > 900:
+                  print("ERROR: start this workflow no more than 15 minutes before the target cycle.")
+                  sys.exit(1)
               print(f"Waiting {wait_seconds:.0f}s until the target cycle time.")
               time.sleep(wait_seconds)
 
@@ -113,7 +116,6 @@ jobs:
           pending = {(model["name"], station["stn"]): (model, station)
                      for model in models for station in stations}
           first_valid = {}
-          started = datetime.now(timezone.utc)
           deadline = cycle_time + timedelta(minutes=max_wait_minutes)
           poll_number = 0
 
@@ -209,9 +211,14 @@ jobs:
               remaining = (deadline - now).total_seconds()
               if remaining <= 0:
                   break
-              sleep_seconds = min(poll_minutes * 60, remaining)
-              print(f"Waiting {sleep_seconds:.0f}s before next poll.")
-              time.sleep(sleep_seconds)
+              round_elapsed = (now - round_started).total_seconds()
+              sleep_seconds = min(max(0, poll_minutes * 60 - round_elapsed), remaining)
+              print(
+                  f"Poll round took {round_elapsed:.1f}s; "
+                  f"waiting {sleep_seconds:.0f}s to keep the configured start-to-start interval."
+              )
+              if sleep_seconds > 0:
+                  time.sleep(sleep_seconds)
 
           print("\n=== PUBLICATION LATENCY SUMMARY ===")
           print("Target cycle UTC:", tmfc)
