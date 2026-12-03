@@ -85,7 +85,7 @@ jobs:
           except ValueError:
               print("ERROR: polling settings must be integers.")
               sys.exit(1)
-          if poll_minutes not in (1, 3, 5, 10) or max_wait_minutes not in (60, 180, 300, 355):
+          if poll_minutes not in (1, 3, 5, 10) or max_wait_minutes not in (60, 180, 300, 330):
               print("ERROR: unsupported polling settings.")
               sys.exit(1)
 
@@ -97,8 +97,12 @@ jobs:
           print("Read-only: no production files, weights, or training data are modified.")
 
           seconds_from_cycle = (now - cycle_time).total_seconds()
-          if seconds_from_cycle < -900 or seconds_from_cycle > 300:
-              print("ERROR: start within 15 minutes before or 5 minutes after the target cycle.")
+          if seconds_from_cycle < -21600:
+              print("ERROR: target cycle is more than 6 hours in the future.")
+              print("Target UTC:", cycle_time.isoformat())
+              sys.exit(1)
+          if seconds_from_cycle > 300:
+              print("ERROR: target cycle is more than 5 minutes in the past.")
               print("Target UTC:", cycle_time.isoformat())
               sys.exit(1)
           if seconds_from_cycle < 0:
