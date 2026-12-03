@@ -178,10 +178,14 @@ jobs:
                       invalid += 1
               return rows, invalid, malformed
 
-          # Exact request pairs that still timed out in run #11 (UTC 2026120306).
-          failed_pairs_run11 = {
-              ("KIML", 188, "RAIN"),
-              ("KIML", 189, "T2"),
+          # Focused KIML availability matrix for the same issue time:
+          # T2 at all four Jeju ASOS stations, plus RAIN at Seongsan.
+          focused_kiml_pairs = {
+              ("KIML", 184, "T2"),  # 제주
+              ("KIML", 185, "T2"),  # 고산
+              ("KIML", 188, "T2"),  # 성산
+              ("KIML", 189, "T2"),  # 서귀포
+              ("KIML", 188, "RAIN"),  # 성산
           }
 
           session = requests.Session()
@@ -247,11 +251,9 @@ jobs:
               for model in models
               for station in stations
               for variable in model["variables"]
-              if scope == "full" or (model["group"], station["stn"], variable["code"]) in failed_pairs_run11
+              if scope == "full" or (model["group"], station["stn"], variable["code"]) in focused_kiml_pairs
           ]
           total_requests = len(selected_jobs)
-          if scope == "failed_only" and requested != "2026120306":
-              print("WARNING: failed_only targets were identified from run #11 on UTC 2026120306; use that issue time for a like-for-like comparison.")
           for tmfc in candidates:
               print(f"\n========== 발표시각 UTC {tmfc} ==========")
               results = []
@@ -276,7 +278,7 @@ jobs:
               print("No production application, forecast weights, or training data were modified.")
               sys.exit(1)
 
-          print(f"\nRESULT: PASS — KIMR/KIMG/KIML temperature, 10m wind components, 2m humidity, and accumulated precipitation returned valid, geographically matched values for all four Jeju ASOS stations at UTC {selected}.")
+          print(f"\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values at UTC {selected}.")
           print("Wind speed can be derived from paired U10/V10 components: sqrt(U10^2 + V10^2).")
           print("RAIN/prec_acc are accumulated precipitation fields; do not interpret them as hourly increments without verifying accumulation reset/period semantics.")
           print("This is a location/API validation only; it does not establish forecast skill or authorize production integration.")
