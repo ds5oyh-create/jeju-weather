@@ -15,7 +15,7 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
@@ -53,6 +53,9 @@ jobs:
 
           import requests
 
+          # Stream progress to Actions logs during long API requests.
+          sys.stdout.reconfigure(line_buffering=True)
+
           auth_key = os.environ.get("KMA_AUTH_KEY", "").strip()
           if not auth_key:
               print("ERROR: GitHub Actions secret KMA_AUTH_KEY is missing.")
@@ -72,11 +75,8 @@ jobs:
           if requested == "AUTO":
               now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
               latest_cycle = now.replace(hour=(now.hour // 6) * 6)
-              candidates = [
-                  (latest_cycle - timedelta(hours=6 * i)).strftime("%Y%m%d%H")
-                  for i in range(9)
-              ]
-              print("Issue time mode: AUTO (latest 6-hour cycle, searching back up to 48 hours)")
+              candidates = [latest_cycle.strftime("%Y%m%d%H")]
+              print("Issue time mode: AUTO (latest 6-hour cycle only; set tmfc manually to test an older cycle)")
           else:
               if not re.fullmatch(r"\d{10}", requested):
                   print("ERROR: tmfc must be AUTO or UTC YYYYMMDDHH.")
@@ -184,7 +184,7 @@ jobs:
               })
               started = time.monotonic()
               try:
-                  response = session.get(endpoint, params=params, timeout=(8, 35))
+                  response = session.get(endpoint, params=params, timeout=(4, 12))
                   elapsed = time.monotonic() - started
                   body = (response.text or "").replace(auth_key, "[REDACTED]")
                   rows, invalid, malformed = parse_rows(body)
@@ -213,14 +213,19 @@ jobs:
               return False, None
 
           selected = None
+          total_requests = sum(len(model["variables"]) * len(stations) for model in models)
           for tmfc in candidates:
               print(f"\n========== 발표시각 UTC {tmfc} ==========")
               results = []
+              completed_requests = 0
               for model in models:
                   for station in stations:
                       for variable in model["variables"]:
+                          completed_requests += 1
+                          print(f"[{completed_requests}/{total_requests}] request: {model['group']} {station['name']} {variable['code']}")
                           results.append(test_one(model, variable, station, tmfc))
-                          time.sleep(0.15)
+                          print(f"[{completed_requests}/{total_requests}] done")
+                          time.sleep(0.10)
               if all(ok for ok, _ in results):
                   selected = tmfc
                   break
