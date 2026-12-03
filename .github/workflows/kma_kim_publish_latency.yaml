@@ -21,13 +21,13 @@ on:
       max_wait_minutes:
         description: "다음 발표 주기 직전까지 관측(분)"
         required: true
-        default: "355"
+        default: "330"
         type: choice
         options:
           - "60"
           - "180"
           - "300"
-          - "355"
+          - "330"
 
 permissions:
   contents: read
