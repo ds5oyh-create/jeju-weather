@@ -73,22 +73,43 @@ jobs:
 
           models = [
               {
-                  "name": "KIMR regional T2",
-                  "group": "KIMR", "data": "U", "vars": "T2",
-                  "hf1": "0", "hf2": "24", "hf_int": "1",
+                  "name": "KIMR regional",
+                  "group": "KIMR", "data": "U",
                   "distance_limit_km": 12.0,
+                  "variables": [
+                      {"label": "2m temperature", "code": "T2", "unit": "K"},
+                      {"label": "10m zonal wind", "code": "U10", "unit": "m/s"},
+                      {"label": "10m meridional wind", "code": "V10", "unit": "m/s"},
+                      {"label": "2m relative humidity", "code": "RH2", "unit": "%"},
+                      {"label": "total accumulated precipitation", "code": "RAIN", "unit": "mm"},
+                  ],
+                  "hf1": "0", "hf2": "24", "hf_int": "1",
               },
               {
-                  "name": "KIMG global T2",
-                  "group": "KIMG", "data": "U", "vars": "t2m",
-                  "hf1": "0", "hf2": "48", "hf_int": "3",
+                  "name": "KIMG global",
+                  "group": "KIMG", "data": "U",
                   "distance_limit_km": 15.0,
+                  "variables": [
+                      {"label": "2m temperature", "code": "t2m", "unit": "K"},
+                      {"label": "10m zonal wind", "code": "u10m", "unit": "m/s"},
+                      {"label": "10m meridional wind", "code": "v10m", "unit": "m/s"},
+                      {"label": "2m relative humidity", "code": "rh2m", "unit": "%"},
+                      {"label": "total accumulated precipitation", "code": "prec_acc", "unit": "kg/m2"},
+                  ],
+                  "hf1": "0", "hf2": "48", "hf_int": "3",
               },
               {
-                  "name": "KIML local T2",
-                  "group": "KIML", "data": "U", "vars": "T2",
-                  "hf1": "0", "hf2": "48", "hf_int": "1",
+                  "name": "KIML local",
+                  "group": "KIML", "data": "U",
                   "distance_limit_km": 5.0,
+                  "variables": [
+                      {"label": "2m temperature", "code": "T2", "unit": "K"},
+                      {"label": "10m zonal wind", "code": "U10", "unit": "m/s"},
+                      {"label": "10m meridional wind", "code": "V10", "unit": "m/s"},
+                      {"label": "2m relative humidity", "code": "RH2", "unit": "%"},
+                      {"label": "total accumulated precipitation", "code": "RAIN", "unit": "mm"},
+                  ],
+                  "hf1": "0", "hf2": "48", "hf_int": "1",
               },
           ]
 
@@ -133,10 +154,14 @@ jobs:
           session = requests.Session()
           session.headers.update({"User-Agent": "JejuWeather-KIM-API-Test/1.2"})
 
-          def test_one(model, station, tmfc):
+          def test_one(model, variable, station, tmfc):
               params = {
-                  key: model[key]
-                  for key in ("group", "data", "vars", "hf1", "hf2", "hf_int")
+                  "group": model["group"],
+                  "data": model["data"],
+                  "vars": variable["code"],
+                  "hf1": model["hf1"],
+                  "hf2": model["hf2"],
+                  "hf_int": model["hf_int"],
               }
               params.update({
                   "tmfc": tmfc,
@@ -151,7 +176,7 @@ jobs:
                   body = (response.text or "").replace(auth_key, "[REDACTED]")
                   rows, invalid, malformed = parse_rows(body)
                   if not rows:
-                      print(f"  {model['name']} / {station['name']}: HTTP {response.status_code}, {elapsed:.2f}s, 유효값 0, 결측 {invalid}, 형식오류 {malformed}")
+                      print(f"  {model['name']} / {station['name']} / {variable['label']} ({variable['code']}): HTTP {response.status_code}, {elapsed:.2f}s, 유효값 0, 결측 {invalid}, 형식오류 {malformed}")
                       for line in [x.strip() for x in body.splitlines() if x.strip() and not x.strip().startswith("#")][:2]:
                           print("    SAMPLE:", line[:220])
                       return False, None
@@ -161,7 +186,7 @@ jobs:
                   nearest = dist <= model["distance_limit_km"]
                   ok = response.status_code == 200 and nearest
                   print(
-                      f"  {model['name']} / {station['name']}({station['stn']}): "
+                      f"  {model['name']} / {station['name']}({station['stn']}) / {variable['label']} ({variable['code']}, {variable['unit']}): "
                       f"HTTP {response.status_code}, {elapsed:.2f}s, 유효 {len(rows)}, "
                       f"결측 {invalid}, 격자좌표=({first['lat']:.5f},{first['lon']:.5f}), "
                       f"관측소 거리={dist:.2f}km, 좌표검증={'PASS' if nearest else 'CHECK'}"
@@ -180,8 +205,9 @@ jobs:
               results = []
               for model in models:
                   for station in stations:
-                      results.append(test_one(model, station, tmfc))
-                      time.sleep(0.35)
+                      for variable in model["variables"]:
+                          results.append(test_one(model, variable, station, tmfc))
+                          time.sleep(0.15)
               if all(ok for ok, _ in results):
                   selected = tmfc
                   break
@@ -193,7 +219,9 @@ jobs:
               print("No production application, forecast weights, or training data were modified.")
               sys.exit(1)
 
-          print(f"\nRESULT: PASS — KIMR/KIMG/KIML surface T2 returned valid, geographically matched values for all four Jeju ASOS stations at UTC {selected}.")
+          print(f"\nRESULT: PASS — KIMR/KIMG/KIML temperature, 10m wind components, 2m humidity, and accumulated precipitation returned valid, geographically matched values for all four Jeju ASOS stations at UTC {selected}.")
+          print("Wind speed can be derived from paired U10/V10 components: sqrt(U10^2 + V10^2).")
+          print("RAIN/prec_acc are accumulated precipitation fields; do not interpret them as hourly increments without verifying accumulation reset/period semantics.")
           print("This is a location/API validation only; it does not establish forecast skill or authorize production integration.")
           print("KIM-LENS ensemble access is not tested by these deterministic KIM APIs.")
           PY
