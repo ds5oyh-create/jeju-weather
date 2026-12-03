@@ -240,6 +240,9 @@ jobs:
                   "lat": f"{station['lat']:.5f}",
                   "authKey": auth_key,
               })
+              if scope == "retry_failed":
+                  safe_params = {key: value for key, value in params.items() if key != "authKey"}
+                  print(f"  REQUEST CONFIG: endpoint={endpoint}; params={json.dumps(safe_params, ensure_ascii=False, sort_keys=True)}")
               started = time.monotonic()
               try:
                   response = None
@@ -250,13 +253,29 @@ jobs:
                   else:
                       max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
                   for attempt in range(max_attempts):
+                      attempt_started = time.monotonic()
                       try:
                           response = session.get(endpoint, params=params, timeout=request_timeout)
+                          attempt_elapsed = time.monotonic() - attempt_started
+                          if scope == "retry_failed":
+                              print(
+                                  f"  ATTEMPT {attempt + 1}/{max_attempts}: HTTP {response.status_code}, "
+                                  f"elapsed={attempt_elapsed:.2f}s, bytes={len(response.content)}, "
+                                  f"content-type={response.headers.get('Content-Type', 'unknown')}, "
+                                  f"server-date={response.headers.get('Date', 'unknown')}"
+                              )
                           break
-                      except requests.exceptions.Timeout:
+                      except requests.exceptions.RequestException as exc:
+                          attempt_elapsed = time.monotonic() - attempt_started
+                          if scope == "retry_failed":
+                              print(
+                                  f"  ATTEMPT {attempt + 1}/{max_attempts}: "
+                                  f"{type(exc).__name__}, elapsed={attempt_elapsed:.2f}s, "
+                                  f"connect_timeout={request_timeout[0]}s, read_timeout={request_timeout[1]}s"
+                              )
                           if attempt >= max_attempts - 1:
                               raise
-                          print(f"  {model['name']} / {station['name']} / {variable['code']}: timeout on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
+                          print(f"  {model['name']} / {station['name']} / {variable['code']}: {type(exc).__name__} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
                           time.sleep(retry_sleep)
                   elapsed = time.monotonic() - started
                   body = (response.text or "").replace(auth_key, "[REDACTED]")
@@ -281,10 +300,16 @@ jobs:
                   )
                   print("    VALID:", first["raw"][:220])
                   return ok, {"valid": len(rows), "invalid": invalid, "distance_km": dist}
+              except requests.exceptions.ConnectTimeout:
+                  print(f"  {model['name']} / {station['name']}: CONNECT_TIMEOUT (connection was not established within timeout)")
+              except requests.exceptions.ReadTimeout:
+                  print(f"  {model['name']} / {station['name']}: READ_TIMEOUT (connection established; response was not received within timeout)")
               except requests.exceptions.Timeout:
-                  print(f"  {model['name']} / {station['name']}: TIMEOUT")
+                  print(f"  {model['name']} / {station['name']}: TIMEOUT ({type(sys.exc_info()[1]).__name__})")
+              except requests.exceptions.ConnectionError as exc:
+                  print(f"  {model['name']} / {station['name']}: CONNECTION_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               except requests.exceptions.RequestException as exc:
-                  print(f"  {model['name']} / {station['name']}: REQUEST_ERROR ({type(exc).__name__})")
+                  print(f"  {model['name']} / {station['name']}: REQUEST_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               return False, None
 
           # Build explicit (model, station, variable, issue_time) jobs.
