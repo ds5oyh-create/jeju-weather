@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "발표시각 UTC YYYYMMDDHH (기본값은 #9에서 최종 타임아웃된 4건 재검증 대상)"
+        description: "AUTO 또는 발표시각 UTC YYYYMMDDHH (기본값: 최신 6시간 주기)"
         required: false
-        default: "2026120306"
+        default: "AUTO"
         type: string
       scope:
         description: "검증 범위"
@@ -178,10 +178,8 @@ jobs:
                       invalid += 1
               return rows, invalid, malformed
 
-          # Exact request pairs that still timed out in run #9 (UTC 2026120306).
-          failed_pairs_run9 = {
-              ("KIMR", 189, "RH2"),
-              ("KIML", 188, "V10"),
+          # Exact request pairs that still timed out in run #11 (UTC 2026120306).
+          failed_pairs_run11 = {
               ("KIML", 188, "RAIN"),
               ("KIML", 189, "T2"),
           }
@@ -249,11 +247,11 @@ jobs:
               for model in models
               for station in stations
               for variable in model["variables"]
-              if scope == "full" or (model["group"], station["stn"], variable["code"]) in failed_pairs_run9
+              if scope == "full" or (model["group"], station["stn"], variable["code"]) in failed_pairs_run11
           ]
           total_requests = len(selected_jobs)
           if scope == "failed_only" and requested != "2026120306":
-              print("WARNING: failed_only targets were identified from run #9 on UTC 2026120306; use that issue time for a like-for-like comparison.")
+              print("WARNING: failed_only targets were identified from run #11 on UTC 2026120306; use that issue time for a like-for-like comparison.")
           for tmfc in candidates:
               print(f"\n========== 발표시각 UTC {tmfc} ==========")
               results = []
