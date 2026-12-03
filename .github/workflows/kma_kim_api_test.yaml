@@ -15,7 +15,7 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
@@ -184,7 +184,12 @@ jobs:
               })
               started = time.monotonic()
               try:
-                  response = session.get(endpoint, params=params, timeout=(4, 12))
+                  try:
+                      response = session.get(endpoint, params=params, timeout=(5, 18))
+                  except requests.exceptions.Timeout:
+                      print(f"  {model['name']} / {station['name']} / {variable['code']}: first timeout; retrying once")
+                      time.sleep(1.0)
+                      response = session.get(endpoint, params=params, timeout=(5, 22))
                   elapsed = time.monotonic() - started
                   body = (response.text or "").replace(auth_key, "[REDACTED]")
                   rows, invalid, malformed = parse_rows(body)
@@ -233,7 +238,9 @@ jobs:
                   break
 
           if selected is None:
-              print("\nRESULT: FAILED — at least one model/station pair returned missing data or a grid point outside the distance tolerance.")
+              failed_count = sum(1 for ok, _ in results if not ok)
+              print(f"\nRESULT: FAILED — {failed_count}/{len(results)} requests had no valid rows, request errors, or an out-of-tolerance grid point.")
+              print("Partial missing forecast leads are reported separately and do not by themselves invalidate a response with valid rows.")
               print("No production application, forecast weights, or training data were modified.")
               sys.exit(1)
 
