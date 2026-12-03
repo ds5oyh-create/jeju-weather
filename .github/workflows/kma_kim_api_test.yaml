@@ -15,7 +15,7 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
@@ -28,7 +28,20 @@ jobs:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
         run: |
-          python -m pip install --quiet requests
+          python - <<'PY'
+          try:
+              import requests
+              print("requests is already available; skipping pip install.")
+          except ImportError:
+              import subprocess
+              print("requests is missing; installing with bounded retries/timeouts.")
+              subprocess.run(
+                  [sys.executable, "-m", "pip", "install", "--quiet",
+                   "--disable-pip-version-check", "--retries", "1",
+                   "--timeout", "15", "requests"],
+                  check=True, timeout=45,
+              )
+          PY
           python - <<'PY'
           import json
           import math
