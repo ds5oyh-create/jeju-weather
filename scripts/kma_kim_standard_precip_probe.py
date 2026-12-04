@@ -1,143 +1,100 @@
 #!/usr/bin/env python3
-"""Read-only diagnostic for KMA's standardized KIM point API.
-
-First checks the already-used KIM time-series endpoint as an auth control, then
-checks one known precipitation variable against the standardized endpoint. The
-candidate sweep runs only if that endpoint is accessible; HTTP error bodies are
-preserved so permission failures cannot be mistaken for unknown variables.
-"""
+"""Read-only access probe for all four KIM standardized NC API products."""
 import argparse
 import json
 import os
-import re
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
 
-STANDARD_ENDPOINT = "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_pt_txt2_std"
-LEGACY_ENDPOINT = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
-POINT = {"name": "제주", "lat": 33.5141, "lon": 126.5297}
-MODELS = [
-    {"group": "KIMR", "nwp": "R030"},
-    {"group": "KIMG", "nwp": "NE57"},
-    {"group": "KIML", "nwp": "L010"},
-]
-CANDIDATES = ["APCP", "ACPCP", "NCPCP", "RAIN", "prec_acc"]
-LEADS = [0, 1, 3, 6, 12, 24, 48]
+BASE = "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/"
+POINT_ENDPOINT = BASE + "nph-kim_nc_pt_txt2_std"
+AREA_ENDPOINT = BASE + "nph-kim_nc_xy_txt2_std"
 
 
-def request_record(session, endpoint, params):
-    """Return status and a bounded response sample, including non-2xx bodies."""
+def capture(session, endpoint, params):
     try:
-        response = session.get(endpoint, params=params, timeout=(10, 40))
+        response = session.get(endpoint, params=params, timeout=(10, 45))
         body = response.text or ""
-        lines = [line.rstrip() for line in body.splitlines() if line.strip()]
         return {
-            "status_code": response.status_code,
+            "http_status": response.status_code,
             "reason": response.reason,
-            "response_line_count": len(lines),
-            "header_lines": [line for line in lines if line.lstrip().startswith("#")][:30],
-            "data_lines": [line for line in lines if not line.lstrip().startswith("#")][:20],
-            "response_body_prefix": body[:6000],
             "content_type": response.headers.get("Content-Type"),
-            "looks_like_error": any(token in body.lower() for token in
-                                    ("error", "invalid", "not found", "no data", "잘못", "오류", "forbidden")),
+            "body_prefix": body[:5000],
+            "response_lines": [line.rstrip() for line in body.splitlines() if line.strip()][:35],
         }
     except requests.RequestException as exc:
-        return {"request_exception": f"{type(exc).__name__}: {str(exc)[:500]}"}
+        return {"transport_error": f"{type(exc).__name__}: {str(exc)[:500]}"}
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tmfc", default="2026120406")
-    parser.add_argument("--output", default="kim_standard_precip_probe.json")
+    parser.add_argument("--tmfc", default="2026120400")
+    parser.add_argument("--output", default="kim_standard_api_access_probe.json")
     args = parser.parse_args()
-    if not re.fullmatch(r"\d{10}", args.tmfc):
-        raise SystemExit("--tmfc must be UTC YYYYMMDDHH")
     key = os.environ.get("KMA_AUTH_KEY", "").strip()
     if not key:
         raise SystemExit("KMA_AUTH_KEY secret is missing")
 
+    common = {"tmfc": args.tmfc, "hf": "0", "disp": "A", "help": "1", "authKey": key}
+    # These four requests follow the four official API Hub examples. The
+    # variable/coordinate choices are access probes, not precipitation claims.
+    tests = [
+        {
+            "api": "2.1.1 whole domain",
+            "endpoint": AREA_ENDPOINT,
+            "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "U",
+                       "name": "t2m", "map": "F", "level": "0"},
+        },
+        {
+            "api": "2.1.2 sub-grid area",
+            "endpoint": AREA_ENDPOINT,
+            "params": {**common, "group": "KIMR", "nwp": "R030", "data": "P",
+                       "name": "U", "map": "S", "sub": "300,300,600,500", "level": "500"},
+        },
+        {
+            "api": "2.2.1 arbitrary grid point",
+            "endpoint": POINT_ENDPOINT,
+            "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "P",
+                       "name": "T,q", "X": "50", "Y": "100"},
+        },
+        {
+            "api": "2.2.2 arbitrary latitude/longitude",
+            "endpoint": POINT_ENDPOINT,
+            "params": {**common, "group": "KIML", "nwp": "L010", "data": "P",
+                       "name": "U,W", "lat": "38", "lon": "150"},
+        },
+    ]
+
     session = requests.Session()
-    session.headers.update({"User-Agent": "JejuWeather-KIM-Standard-Precip-Probe/1.1"})
+    session.headers["User-Agent"] = "JejuWeather-KIM-API-Access-Probe/1.0"
     report = {
-        "schema_version": 2,
-        "standard_endpoint": STANDARD_ENDPOINT,
-        "legacy_control_endpoint": LEGACY_ENDPOINT,
-        "issue_cycle_utc": args.tmfc,
+        "schema_version": 1,
+        "tmfc_utc": args.tmfc,
         "collected_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "point": POINT,
-        "candidate_variable_names": CANDIDATES,
-        "forecast_leads_hours": LEADS,
-        "interpretation": "API access/schema diagnostic only; no variable semantics or units are certified.",
-        "controls": {},
+        "note": "Four official API examples are checked independently. HTTP access results do not certify variable semantics.",
         "results": [],
     }
-
-    # Confirm that the configured key still works on the established KIM API.
-    legacy_params = {
-        "group": "KIMR", "data": "U", "vars": "RAIN",
-        "hf1": "0", "hf2": "1", "hf_int": "1", "tmfc": args.tmfc,
-        "lon": f'{POINT["lon"]:.5f}', "lat": f'{POINT["lat"]:.5f}', "authKey": key,
-    }
-    report["controls"]["legacy_known_good_RAIN"] = request_record(session, LEGACY_ENDPOINT, legacy_params)
-
-    # Check one known-good variable before spending time on the full candidate matrix.
-    standard_params = {
-        "group": "KIMR", "nwp": "R030", "data": "U", "name": "RAIN",
-        "tmfc": args.tmfc, "hf": "0", "disp": "A", "help": "1",
-        "level": "0", "lat": str(POINT["lat"]), "lon": str(POINT["lon"]),
-        "authKey": key,
-    }
-    standard_control = request_record(session, STANDARD_ENDPOINT, standard_params)
-    report["controls"]["standard_known_good_RAIN"] = standard_control
-
-    # A 401/403 on the standard endpoint is an access/permission result, not a
-    # variable-name result. Stop before repeating the same failure 104 times.
-    code = standard_control.get("status_code")
-    if code != 200:
-        report["sweep_skipped_reason"] = (
-            f"Standard endpoint control returned HTTP {code}; candidate variable names cannot be evaluated."
-            if code is not None else "Standard endpoint control had a transport error; candidate sweep skipped."
-        )
-    else:
-        for model in MODELS:
-            for variable in CANDIDATES:
-                for lead in LEADS:
-                    params = {
-                        "group": model["group"], "nwp": model["nwp"], "data": "U",
-                        "name": variable, "tmfc": args.tmfc, "hf": str(lead),
-                        "disp": "A", "help": "1", "level": "0",
-                        "lat": str(POINT["lat"]), "lon": str(POINT["lon"]),
-                        "authKey": key,
-                    }
-                    result = {
-                        "group": model["group"], "nwp": model["nwp"],
-                        "variable_candidate": variable, "lead_hour": lead,
-                    }
-                    result.update(request_record(session, STANDARD_ENDPOINT, params))
-                    report["results"].append(result)
-                    print(json.dumps({
-                        "model": model["group"], "variable": variable, "lead": lead,
-                        "status_code": result.get("status_code"),
-                        "exception": result.get("request_exception"),
-                    }, ensure_ascii=False))
-                    time.sleep(0.12)
-
-    out = Path(args.output)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("CONTROL_RESULT " + json.dumps({
-        "legacy_http": report["controls"]["legacy_known_good_RAIN"].get("status_code"),
-        "standard_http": code,
-        "sweep_requests": len(report["results"]),
-        "sweep_skipped_reason": report.get("sweep_skipped_reason"),
-    }, ensure_ascii=False))
-    print(f"REPORT: {out}")
-    # 401/403 are valid diagnostic outcomes (credentials/access not enabled), not script crashes.
-    return 0 if code in (200, 401, 403) else 1
+    for test in tests:
+        result = {"api": test["api"], "endpoint": test["endpoint"]}
+        result.update(capture(session, test["endpoint"], test["params"]))
+        report["results"].append(result)
+        print(json.dumps({
+            "api": result["api"],
+            "http_status": result.get("http_status"),
+            "transport_error": result.get("transport_error"),
+            "body_prefix": result.get("body_prefix", "")[:500],
+        }, ensure_ascii=False))
+    Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("SUMMARY " + json.dumps([
+        {"api": item["api"], "http_status": item.get("http_status"),
+         "transport_error": item.get("transport_error")}
+        for item in report["results"]
+    ], ensure_ascii=False))
+    print(f"REPORT: {args.output}")
+    # A 401/403 is a recorded access result, not a diagnostic-script crash.
+    return 0 if all("http_status" in item for item in report["results"]) else 1
 
 
 if __name__ == "__main__":
