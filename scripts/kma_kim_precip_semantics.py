@@ -173,9 +173,11 @@ def main():
                     "to_lead_hour": current["lead_hour"],
                     "lead_gap_hours": current["lead_hour"] - previous["lead_hour"],
                     "delta_raw_units": round(delta, 6),
-                    "negative_delta": delta < -0.02,\n                    "small_negative_delta": -0.02 <= delta < -0.005,
+                    "negative_delta": delta < -0.02,
+                    "small_negative_delta": -0.02 <= delta < -0.005,
                 })
-            negative_count = sum(1 for item in deltas if item["negative_delta"])\n            small_negative_count = sum(1 for item in deltas if item["small_negative_delta"])
+            negative_count = sum(1 for item in deltas if item["negative_delta"])
+            small_negative_count = sum(1 for item in deltas if item["small_negative_delta"])
             station_result = {
                 "station": station, "status": "ok" if nearest <= model["distance_limit_km"] else "grid_distance_check",
                 "grid_distance_km": nearest, "parse_stats": parse_stats,
