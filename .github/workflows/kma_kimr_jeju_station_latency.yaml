@@ -1,8 +1,6 @@
 name: KIMR Jeju All-Station RAIN Latency Survey
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       tmfc:
@@ -10,6 +8,10 @@ on:
         required: false
         default: "AUTO"
         type: string
+
+concurrency:
+  group: kma-kim-api-readonly
+  cancel-in-progress: false
 
 permissions:
   contents: read
