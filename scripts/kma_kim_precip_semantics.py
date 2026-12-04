@@ -308,7 +308,12 @@ def main():
             observation_comparison = compare_with_asos(rows, asos_rows, tmfc)
             observation_comparison["asos_fetch"] = asos_meta
             print("  ASOS RN_DAY " + json.dumps(asos_meta, ensure_ascii=False))
-            print("  ASOS COMPARISON " + json.dumps({\n                "raw_vs_cumulative": observation_comparison["raw_value_vs_observed_cumulative_since_issue"],\n                "delta_vs_interval": observation_comparison["adjacent_delta_vs_observed_interval_sum"],\n                "missing_cumulative": observation_comparison["missing_cumulative_matches"],\n                "missing_interval": observation_comparison["missing_interval_matches"],\n            }, ensure_ascii=False))
+            print("  ASOS COMPARISON " + json.dumps({
+                "raw_vs_cumulative": observation_comparison["raw_value_vs_observed_cumulative_since_issue"],
+                "delta_vs_interval": observation_comparison["adjacent_delta_vs_observed_interval_sum"],
+                "missing_cumulative": observation_comparison["missing_cumulative_matches"],
+                "missing_interval": observation_comparison["missing_interval_matches"],
+            }, ensure_ascii=False))
             nearest = min(row["grid_distance_km"] for row in rows)
             if nearest > model["distance_limit_km"]:
                 failures.append(f"{model_key}/{station['stn']}: grid distance {nearest:.2f} km exceeds limit")
