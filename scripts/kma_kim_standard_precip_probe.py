@@ -89,10 +89,10 @@ def main():
     session = requests.Session()
     session.headers["User-Agent"] = "JejuWeather-KIM-Standardized-Precip-Probe/1.0"
     report = {
-        "schema_version": 2,
+        "schema_version": 3,
         "tmfc_utc": args.tmfc,
         "collected_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "note": "Read-only API access and candidate variable checks. Candidate success does not establish accumulation semantics.",
+        "note": "Read-only API access, candidate variable checks, and forecast-lead sequence snapshots. Lead values alone do not establish reset semantics.",
         "results": [],
     }
     for test in tests:
@@ -108,6 +108,57 @@ def main():
             "value_row_count": result.get("value_row_count"),
             "response_lines": result.get("response_lines", [])[:18],
         }, ensure_ascii=False))
+    # Compare the same grid point across forecast leads to investigate whether
+    # these fields are accumulated from initialization or reset within the run.
+    # This is diagnostic only: decreases can indicate a reset, but must be
+    # interpreted together with valid times and the model's documented semantics.
+    lead_models = [
+        {"group": "KIMG", "nwp": "NE57", "name": "prec_acc", "unit": "kg/m2",
+         "location": {"X": "1518", "Y": "1482"}},
+        {"group": "KIML", "nwp": "L010", "name": "RAIN", "unit": "mm",
+         "location": {"lat": "33.5", "lon": "126.5"}},
+        {"group": "KIMR", "nwp": "R030", "name": "RAIN", "unit": "mm",
+         "location": {"lat": "35.0", "lon": "127.0"}},
+    ]
+    report["lead_series"] = []
+    for model in lead_models:
+        series = {"group": model["group"], "nwp": model["nwp"],
+                  "variable": model["name"], "unit": model["unit"], "points": []}
+        for lead in (0, 1, 3, 6, 12, 24):
+            params = {**common, "hf": str(lead), "group": model["group"],
+                      "nwp": model["nwp"], "data": "U", "name": model["name"],
+                      "level": "0", **model["location"]}
+            result = capture(session, POINT_ENDPOINT, params)
+            rows = [line for line in result.get("response_lines", [])
+                    if re.match(r"^\\s*\\d{10}\\s+\\d{10}\\s+\\d+\\s+", line)]
+            parsed = []
+            for line in rows:
+                match = re.match(
+                    r"^\\s*(\\d{10})\\s+(\\d{10})\\s+\\d+\\s+\\d+\\s+([-+0-9.eE]+)\\s+(.+?)\\s*$",
+                    line,
+                )
+                if match:
+                    try:
+                        value = float(match.group(3))
+                    except ValueError:
+                        continue
+                    parsed.append({"tmfc": match.group(1), "tmef": match.group(2),
+                                   "value": value, "name_unit": match.group(4)})
+            point = {"forecast_hour": lead, "http_status": result.get("http_status"),
+                     "transport_error": result.get("transport_error"),
+                     "api_errors": result.get("api_errors", []), "rows": parsed}
+            series["points"].append(point)
+            print(json.dumps({"lead_series": model["group"], "hf": lead,
+                              "http_status": point["http_status"],
+                              "api_errors": point["api_errors"], "rows": parsed}, ensure_ascii=False))
+        values = [p["rows"][0]["value"] if p["rows"] else None for p in series["points"]]
+        series["values_by_hf"] = dict(zip((0, 1, 3, 6, 12, 24), values))
+        series["consecutive_sample_deltas"] = [
+            None if a is None or b is None else round(b - a, 6)
+            for a, b in zip(values, values[1:])
+        ]
+        report["lead_series"].append(series)
+
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print("SUMMARY " + json.dumps([
         {"api": item["api"], "http_status": item.get("http_status"),
