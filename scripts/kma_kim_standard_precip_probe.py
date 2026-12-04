@@ -130,11 +130,11 @@ def main():
                       "level": "0", **model["location"]}
             result = capture(session, POINT_ENDPOINT, params)
             rows = [line for line in result.get("response_lines", [])
-                    if re.match(r"^\\s*\\d{10}\\s+\\d{10}\\s+\\d+\\s+", line)]
+                    if re.match(r"^\s*\d{10}\s+\d{10}\s+\d+\s+", line)]
             parsed = []
             for line in rows:
                 match = re.match(
-                    r"^\\s*(\\d{10})\\s+(\\d{10})\\s+\\d+\\s+\\d+\\s+([-+0-9.eE]+)\\s+(.+?)\\s*$",
+                    r"^\s*(\d{10})\s+(\d{10})\s+\d+\s+\d+\s+([-+0-9.eE]+)\s+(.+?)\s*$",
                     line,
                 )
                 if match:
