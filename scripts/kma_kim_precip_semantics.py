@@ -103,7 +103,7 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         if not line or line.startswith("#"):
             continue
         fields = line.replace(",", " ").split()
-        if len(fields) <= 16 or not re.fullmatch(r"\\d{12}", fields[0]):
+        if len(fields) <= 16 or not re.fullmatch(r"\d{12}", fields[0]):
             malformed += 1
             continue
         if fields[1] != str(station_id):
