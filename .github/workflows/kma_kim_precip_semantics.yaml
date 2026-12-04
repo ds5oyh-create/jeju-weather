@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "AUTO(최근 3개 발표주기) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
+        description: "AUTO(최근 공개된 3개 발표주기; 최신 생성 직후 주기는 제외) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
         required: false
         default: "AUTO"
         type: string
@@ -47,7 +47,7 @@ jobs:
           if raw.upper() == "AUTO":
               now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
               latest = now.replace(hour=(now.hour // 6) * 6)
-              cycles = [(latest - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
+              latest_published = latest - timedelta(hours=6)\n              cycles = [(latest_published - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
           else:
               cycles = [item.strip() for item in raw.split(",") if item.strip()]
           import re
