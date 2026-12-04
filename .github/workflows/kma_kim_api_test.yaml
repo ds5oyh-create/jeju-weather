@@ -132,13 +132,6 @@ jobs:
                     "| KIML T2 at all four stations for historical UTC 2026120106.")
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
-          elif scope == "rain_only":
-              selected_jobs = []
-              for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
-                  model = next(m for m in models if m["group"] == group)
-                  variable = next(v for v in model["variables"] if v["code"] == code)
-                  for station in stations:
-                      selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "retry_failed":
               print("Failed-request retry plan: KIMR 제주(184) 06 UTC; KIML 성산(188) 00/12 UTC; KIML 서귀포(189) 12 UTC.")
           print("Read-only: no production files or learned data will be changed.")
@@ -344,6 +337,13 @@ jobs:
                   for cycle in candidates:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
+          elif scope == "rain_only":
+              selected_jobs = []
+              for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
+                  model = next(m for m in models if m["group"] == group)
+                  variable = next(v for v in model["variables"] if v["code"] == code)
+                  for station in stations:
+                      selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "retry_failed":
               kimr = next(m for m in models if m["group"] == "KIMR")
               kiml = next(m for m in models if m["group"] == "KIML")
