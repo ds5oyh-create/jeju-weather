@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "AUTO(최근 공개된 3개 발표주기; 최신 생성 직후 주기는 제외) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
+        description: "AUTO(최근 관측 강수 사례 상위 10개 발표주기) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
         required: false
         default: "AUTO"
         type: string
@@ -58,7 +58,7 @@ jobs:
               report = json.loads(Path("kim_precip_reports/asos_rain_events.json").read_text(encoding="utf-8"))
               ranked = report.get("candidate_issue_cycles_ranked", [])
               # Prefer cycles selected from real positive ASOS rainfall, not merely the latest dry cycles.
-              cycles = [item["cycle_utc"] for item in ranked if int(item.get("rain_records", 0)) > 0][:3]
+              cycles = [item["cycle_utc"] for item in ranked if int(item.get("rain_records", 0)) > 0][:10]
               if not cycles:
                   raise SystemExit("No positive ASOS rain-event candidate cycles were found. Report keys: " + ",".join(report.keys()))
               # Keep stdout reserved for GitHub Actions output-file commands.
