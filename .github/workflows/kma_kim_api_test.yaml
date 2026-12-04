@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "AUTO 또는 발표시각 UTC YYYYMMDDHH (기본값: 최신 6시간 주기)"
+        description: "AUTO 또는 발표시각 UTC YYYYMMDDHH (기본값: 최신 공개 가능성이 높은 이전 6시간 주기)"
         required: false
         default: "AUTO"
         type: string
