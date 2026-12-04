@@ -52,7 +52,7 @@ jobs:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
           REQUESTED_CYCLE_DATE: ${{ inputs.cycle_date }}
-          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'rain_only') || 'failed_only' }}
+          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'model_probe') || 'failed_only' }}
         run: |
           python - <<'PY'
           try:
@@ -344,6 +344,7 @@ jobs:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
           elif scope == "model_probe":
+              selected_jobs = []
               # Isolate model-side latency: one Jeju reference station, one request
               # at a time, no automatic retry. This is an API responsiveness probe,
               # not a precipitation-skill or accumulation-semantics test.
