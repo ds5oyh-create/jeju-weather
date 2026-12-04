@@ -129,7 +129,6 @@ jobs:
                     "| KIML T2 at all four stations for historical UTC 2026120106.")
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
-          elif scope == "retry_failed":
           print("Read-only: no production files or learned data will be changed.")
 
           models = [
