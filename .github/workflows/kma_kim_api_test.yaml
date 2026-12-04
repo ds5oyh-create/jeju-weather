@@ -269,22 +269,50 @@ jobs:
                       # Bounded retry policy plus a small worker pool shortens wall time
                       # without flooding the KMA endpoint.
                       max_attempts, request_timeout, retry_sleep = 2, (8, 25), 2.0
+                  matching_rows = []
+                  rows, invalid, malformed = [], 0, 0
+                  body = ""
                   for attempt in range(max_attempts):
                       attempt_started = time.monotonic()
                       try:
                           response = session.get(endpoint, params=params, timeout=request_timeout)
                           attempt_elapsed = time.monotonic() - attempt_started
-                          if scope == "retry_failed":
+                          body = (response.text or "").replace(auth_key, "[REDACTED]")
+                          rows, invalid, malformed = parse_rows(body)
+                          matching_rows = [row for row in rows if row["cycle"] == tmfc]
+                          if scope == "multi_variable_probe":
+                              print(
+                                  f"  ATTEMPT {attempt + 1}/{max_attempts}: HTTP {response.status_code}, "
+                                  f"elapsed={attempt_elapsed:.2f}s, bytes={len(response.content)}, "
+                                  f"cycle_matched_rows={len(matching_rows)}"
+                              )
+                          elif scope == "retry_failed":
                               print(
                                   f"  ATTEMPT {attempt + 1}/{max_attempts}: HTTP {response.status_code}, "
                                   f"elapsed={attempt_elapsed:.2f}s, bytes={len(response.content)}, "
                                   f"content-type={response.headers.get('Content-Type', 'unknown')}, "
                                   f"server-date={response.headers.get('Date', 'unknown')}"
                               )
-                          break
+                          # An HTTP response is not success unless it contains usable
+                          # rows for the requested issue cycle. Retry 5xx, non-200,
+                          # empty bodies, malformed bodies, and cycle mismatches.
+                          if response.status_code == 200 and matching_rows:
+                              break
+                          if attempt >= max_attempts - 1:
+                              break
+                          reason = (
+                              f"HTTP {response.status_code}"
+                              if response.status_code != 200
+                              else f"no valid rows for requested cycle (parsed={len(rows)})"
+                          )
+                          print(
+                              f"  {model['name']} / {station['name']} / {variable['code']}: "
+                              f"{reason} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})"
+                          )
+                          time.sleep(retry_sleep)
                       except requests.exceptions.RequestException as exc:
                           attempt_elapsed = time.monotonic() - attempt_started
-                          if scope == "retry_failed":
+                          if scope in ("retry_failed", "multi_variable_probe"):
                               print(
                                   f"  ATTEMPT {attempt + 1}/{max_attempts}: "
                                   f"{type(exc).__name__}, elapsed={attempt_elapsed:.2f}s, "
@@ -295,9 +323,6 @@ jobs:
                           print(f"  {model['name']} / {station['name']} / {variable['code']}: {type(exc).__name__} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
                           time.sleep(retry_sleep)
                   elapsed = time.monotonic() - started
-                  body = (response.text or "").replace(auth_key, "[REDACTED]")
-                  rows, invalid, malformed = parse_rows(body)
-                  matching_rows = [row for row in rows if row["cycle"] == tmfc]
                   cycle_mismatch = len(rows) - len(matching_rows)
                   if not matching_rows:
                       print(f"  {model['name']} / {station['name']} / {variable['label']} ({variable['code']}), 요청 UTC {tmfc}: HTTP {response.status_code}, {elapsed:.2f}s, 요청주기 일치 유효값 0, 다른 주기 유효행 {cycle_mismatch}, 결측 {invalid}, 형식오류 {malformed}")
