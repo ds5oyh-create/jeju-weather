@@ -80,117 +80,113 @@ def parse_rows(body, expected_cycle):
 
 ASOS_ENDPOINT = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php"
 
-def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
-    """Derive hourly rain from consecutive ASOS RN_DAY accumulations (KST)."""
+def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
+    """Read ASOS RN with IR quality flag; RN is 3-hourly in Nov-Mar, hourly otherwise."""
     cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     start_kst = (cycle + timedelta(hours=9)).strftime("%Y%m%d%H%M")
     requested_end = cycle + timedelta(hours=57)
-    now_kst = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=9))).replace(minute=0, second=0, microsecond=0)
-    end_dt = min(requested_end, now_kst.astimezone(timezone.utc))
-    end_kst = end_dt.astimezone(timezone(timedelta(hours=9))).strftime("%Y%m%d%H%M")
-    if end_dt < cycle:
-        return {}, {"records": 0, "malformed": 0, "reason": "issue_cycle_not_yet_observed",
+    now_utc = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    end_utc = min(requested_end, now_utc)
+    end_kst = end_utc.astimezone(timezone(timedelta(hours=9))).strftime("%Y%m%d%H%M")
+    if end_utc < cycle:
+        return {}, {"records": 0, "reason": "issue_cycle_not_yet_observed",
                     "tm1_kst": start_kst, "tm2_kst": end_kst}
     params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
               "help": "1", "disp": "0", "authKey": key}
     response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
     response.raise_for_status()
     response_lines = (response.text or "").splitlines()
-    header_samples = [line.strip() for line in response_lines if line.strip().startswith("#") and re.search(r"RN|IR|강수", line, re.I)][:12]
-    daily_totals = {}
+    header_samples = [line.strip() for line in response_lines
+                      if line.strip().startswith("#") and re.search(r"RN|IR|강수", line, re.I)][:12]
+    observations = {}
     malformed = 0
+    skipped = 0
+    raw_samples = []
     for line in response_lines:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        fields = line.replace(",", " ").split()
-        if len(fields) <= 16 or not re.fullmatch(r"\d{12}", fields[0]):
+        fields = line.split()
+        if len(fields) <= 44 or not re.fullmatch(r"\d{12}", fields[0]):
             malformed += 1
             continue
         if fields[1] != str(station_id):
             continue
+        if len(raw_samples) < 2:
+            raw_samples.append(line)
         try:
             stamp = datetime.strptime(fields[0], "%Y%m%d%H%M")
-            rn_day = float(fields[16])  # ASOS RN_DAY: daily accumulated precipitation (mm)
+            rn = float(fields[15])  # ASOS RN, field 16
+            ir = int(float(fields[44]))  # ASOS IR, field 45
         except (ValueError, IndexError):
             malformed += 1
             continue
-        if stamp.minute != 0 or not math.isfinite(rn_day) or rn_day < 0 or rn_day >= 1.0e19:
-            continue
-        daily_totals[stamp] = rn_day
-
-    observations = {}
-    ordered = sorted(daily_totals.items())
-    skipped = 0
-    for index, (stamp, total) in enumerate(ordered):
-        if index == 0:
+        if stamp.minute != 0:
             skipped += 1
             continue
-        previous_stamp, previous_total = ordered[index - 1]
-        if stamp - previous_stamp != timedelta(hours=1):
+        interval_hours = 3 if stamp.month in (11, 12, 1, 2, 3) else 1
+        if interval_hours == 3 and stamp.hour % 3 != 0:
             skipped += 1
             continue
-        if stamp.date() == previous_stamp.date():
-            hourly = total - previous_total
-            if hourly < -0.05:
-                skipped += 1
-                continue
-            hourly = max(0.0, hourly)
+        if ir == 3:
+            rain_mm = 0.0
+        elif ir in (1, 2) and math.isfinite(rn) and 0 <= rn < 1.0e19:
+            rain_mm = rn
         else:
-            # RN_DAY resets at local midnight; current value is the new day's accumulation.
-            hourly = total
-        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": round(hourly, 3)}
+            skipped += 1
+            continue
+        observations[stamp.strftime("%Y%m%d%H")] = {
+            "rn_mm": round(rain_mm, 3), "interval_hours": interval_hours, "ir": ir,
+        }
     return observations, {
-        "records": len(observations), "raw_asos_rows": len(daily_totals),
-        "malformed": malformed, "skipped_unpaired_or_reset": skipped,
+        "records": len(observations), "malformed": malformed, "skipped": skipped,
         "tm1_kst": start_kst, "tm2_kst": end_kst,
-        "source_field": "RN_DAY; hourly increments derived from consecutive observations",
-        "raw_row_samples": [line for line in response_lines if line and not line.startswith("#")][:2],
-        "header_samples": header_samples,
+        "source_field": "ASOS RN with IR quality flag",
+        "winter_interval_hours": 3, "other_season_interval_hours": 1,
+        "raw_row_samples": raw_samples, "header_samples": header_samples,
     }
 
-def compare_with_asos(rows, observations, cycle_utc):
-    """Compare forecast raw/delta hypotheses against hourly ASOS RN, without converting production data."""
-    cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+def compare_with_asos(rows, observations, cycle_utc, model_step_hours):
+    """Compare alternate KIM accumulation hypotheses with valid ASOS RN intervals."""
+    by_lead = {row["lead_hour"]: row for row in rows}
     cumulative_pairs = []
     interval_pairs = []
     missing_cumulative = 0
     missing_interval = 0
-    negative_deltas = 0
+    matched_observations = 0
     for row in rows:
         lead = row["lead_hour"]
-        valid = datetime.strptime(row["valid_time_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
         if lead <= 0:
             continue
-        expected = [cycle + timedelta(hours=h) for h in range(1, lead + 1)]
-        keys = [(stamp + timedelta(hours=9)).strftime("%Y%m%d%H") for stamp in expected]
-        if all(key in observations for key in keys):
-            observed_cumulative = sum(observations[key]["rn_mm"] for key in keys)
-            cumulative_pairs.append((row["raw_value"], observed_cumulative, lead))
+        valid_utc = datetime.strptime(row["valid_time_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
+        valid_kst = valid_utc + timedelta(hours=9)
+        obs = observations.get(valid_kst.strftime("%Y%m%d%H"))
+        if not obs:
+            continue
+        matched_observations += 1
+        gap = obs["interval_hours"]
+        previous = by_lead.get(lead - gap)
+        if previous is not None:
+            cumulative_delta = row["raw_value"] - previous["raw_value"]
+            cumulative_pairs.append((cumulative_delta, obs["rn_mm"], gap))
         else:
             missing_cumulative += 1
-
-    for previous, current in zip(rows, rows[1:]):
-        gap = current["lead_hour"] - previous["lead_hour"]
-        if gap <= 0:
-            continue
-        delta = current["raw_value"] - previous["raw_value"]
-        if delta < -0.02:
-            negative_deltas += 1
-            continue
-        expected = [datetime.strptime(current["valid_time_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
-                    - timedelta(hours=h) for h in range(gap - 1, -1, -1)]
-        keys = [(stamp + timedelta(hours=9)).strftime("%Y%m%d%H") for stamp in expected]
-        if all(key in observations for key in keys):
-            observed_interval = sum(observations[key]["rn_mm"] for key in keys)
-            interval_pairs.append((delta, observed_interval, gap))
+        if model_step_hours == 1:
+            step_rows = [by_lead.get(h) for h in range(lead - gap + 1, lead + 1)]
+            if all(step_rows):
+                interval_total = sum(item["raw_value"] for item in step_rows)
+                interval_pairs.append((interval_total, obs["rn_mm"], gap))
+            else:
+                missing_interval += 1
+        elif model_step_hours == gap:
+            interval_pairs.append((row["raw_value"], obs["rn_mm"], gap))
         else:
             missing_interval += 1
 
     def stats(pairs):
         if not pairs:
-            return {"n": 0, "mae_mm": None, "bias_mm": None, "forecast_sum_mm": None,
-                    "observed_sum_mm": None, "lead_gaps": {}}
+            return {"n": 0, "mae_mm": None, "bias_mm": None,
+                    "forecast_sum_mm": None, "observed_sum_mm": None}
         errors = [forecast - observed for forecast, observed, _ in pairs]
         return {
             "n": len(pairs),
@@ -198,17 +194,17 @@ def compare_with_asos(rows, observations, cycle_utc):
             "bias_mm": round(sum(errors) / len(errors), 4),
             "forecast_sum_mm": round(sum(x[0] for x in pairs), 4),
             "observed_sum_mm": round(sum(x[1] for x in pairs), 4),
-            "lead_gaps": {str(g): sum(1 for x in pairs if x[2] == g)
-                          for g in sorted(set(x[2] for x in pairs))},
         }
     return {
         "interpretation": "exploratory only; no accumulation rule is certified",
-        "raw_value_vs_observed_cumulative_since_issue": stats(cumulative_pairs),
-        "adjacent_delta_vs_observed_interval_sum": stats(interval_pairs),
+        "cumulative_delta_vs_ASOS_RN_interval": stats(cumulative_pairs),
+        "interval_sum_vs_ASOS_RN_interval": stats(interval_pairs),
+        "matched_ASOS_intervals": matched_observations,
         "missing_cumulative_matches": missing_cumulative,
         "missing_interval_matches": missing_interval,
-        "large_negative_forecast_deltas_excluded": negative_deltas,
+        "ASOS_RN_interval_hours": sorted({obs["interval_hours"] for obs in observations.values()}),
     }
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -299,18 +295,18 @@ def main():
             cache_key = station["stn"]
             if cache_key not in asos_cache:
                 try:
-                    asos_cache[cache_key] = fetch_asos_hourly_rain(
+                    asos_cache[cache_key] = fetch_asos_rain_observations(
                         session, key, station["stn"], tmfc
                     )
                 except requests.RequestException as exc:
                     asos_cache[cache_key] = ({}, {"error": f"{type(exc).__name__}: {str(exc)[:160]}"})
             asos_rows, asos_meta = asos_cache[cache_key]
-            observation_comparison = compare_with_asos(rows, asos_rows, tmfc)
+            observation_comparison = compare_with_asos(rows, asos_rows, tmfc, model["hf_int"])
             observation_comparison["asos_fetch"] = asos_meta
-            print("  ASOS RN_DAY " + json.dumps(asos_meta, ensure_ascii=False))
+            print("  ASOS RN " + json.dumps(asos_meta, ensure_ascii=False))
             print("  ASOS COMPARISON " + json.dumps({
-                "raw_vs_cumulative": observation_comparison["raw_value_vs_observed_cumulative_since_issue"],
-                "delta_vs_interval": observation_comparison["adjacent_delta_vs_observed_interval_sum"],
+                "cumulative_delta": observation_comparison["cumulative_delta_vs_ASOS_RN_interval"],
+                "interval_sum": observation_comparison["interval_sum_vs_ASOS_RN_interval"],
                 "missing_cumulative": observation_comparison["missing_cumulative_matches"],
                 "missing_interval": observation_comparison["missing_interval_matches"],
             }, ensure_ascii=False))
