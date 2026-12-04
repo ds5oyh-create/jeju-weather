@@ -40,7 +40,8 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Sequential long-timeout diagnostics may take over an hour when KMA is slow.
+    timeout-minutes: 120
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
@@ -258,7 +259,11 @@ jobs:
                   response = None
                   if scope == "retry_failed":
                       max_attempts, request_timeout, retry_sleep = 4, (8, 35), 2.0
-                  elif scope in ("model_probe", "multi_variable_probe"):
+                  elif scope == "multi_variable_probe":
+                      # Completeness over speed: retry slow KMA responses sequentially.
+                      # Worst-case runtime is bounded by the workflow's 120-minute limit.
+                      max_attempts, request_timeout, retry_sleep = 3, (10, 120), 20.0
+                  elif scope == "model_probe":
                       max_attempts, request_timeout, retry_sleep = 1, (8, 35), 0.0
                   else:
                       # Bounded retry policy plus a small worker pool shortens wall time
@@ -399,7 +404,13 @@ jobs:
           results = [None] * total_requests
           isolated_probe = scope in ("model_probe", "multi_variable_probe")
           max_workers = 1 if isolated_probe else 3
-          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; " + ("isolated probe: attempts=1, connect/read timeout=8/35s." if isolated_probe else "per-request attempts=2; connect/read timeout=8/25s."))
+          if scope == "multi_variable_probe":
+              request_policy = "sequential completeness probe: attempts=3, connect/read timeout=10/120s, 20s retry wait."
+          elif scope == "model_probe":
+              request_policy = "single-attempt responsiveness probe: connect/read timeout=8/35s."
+          else:
+              request_policy = "per-request attempts=2; connect/read timeout=8/25s."
+          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; {request_policy}")
           with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="kim-api") as executor:
               future_to_job = {
                   executor.submit(test_one, model, variable, station, job_tmfc): (index, model, station, variable, job_tmfc)
