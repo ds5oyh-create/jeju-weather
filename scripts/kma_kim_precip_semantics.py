@@ -81,7 +81,7 @@ def parse_rows(body, expected_cycle):
 ASOS_ENDPOINT = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php"
 
 def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
-    """Fetch hourly ASOS RN observations. API timestamps are KST."""
+    """Derive hourly rain from consecutive ASOS RN_DAY accumulations (KST)."""
     cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     start_kst = (cycle + timedelta(hours=9)).strftime("%Y%m%d%H%M")
     requested_end = cycle + timedelta(hours=57)
@@ -89,39 +89,62 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
     end_dt = min(requested_end, now_kst.astimezone(timezone.utc))
     end_kst = end_dt.astimezone(timezone(timedelta(hours=9))).strftime("%Y%m%d%H%M")
     if end_dt < cycle:
-        return {}, {"records": 0, "malformed": 0, "reason": "issue_cycle_not_yet_observed", "tm1_kst": start_kst, "tm2_kst": end_kst}
+        return {}, {"records": 0, "malformed": 0, "reason": "issue_cycle_not_yet_observed",
+                    "tm1_kst": start_kst, "tm2_kst": end_kst}
     params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
               "help": "0", "disp": "0", "authKey": key}
     response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
     response.raise_for_status()
-    observations = {}
     response_lines = (response.text or "").splitlines()
+    daily_totals = {}
     malformed = 0
-    malformed_samples = []
     for line in response_lines:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.replace(",", " ").split()
-        if len(fields) <= 15 or not re.fullmatch(r"\d{12}", fields[0]):
+        if len(fields) <= 16 or not re.fullmatch(r"\\d{12}", fields[0]):
             malformed += 1
-            if len(malformed_samples) < 2:
-                malformed_samples.append(line[:500])
             continue
         if fields[1] != str(station_id):
             continue
         try:
             stamp = datetime.strptime(fields[0], "%Y%m%d%H%M")
-            rn = float(fields[15])  # ASOS RN: precipitation amount (mm)
+            rn_day = float(fields[16])  # ASOS RN_DAY: daily accumulated precipitation (mm)
         except (ValueError, IndexError):
             malformed += 1
             continue
-        if stamp.minute != 0 or not math.isfinite(rn) or rn < 0 or rn >= 1.0e19:
+        if stamp.minute != 0 or not math.isfinite(rn_day) or rn_day < 0 or rn_day >= 1.0e19:
             continue
-        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn}
-    return observations, {"records": len(observations), "malformed": malformed, "malformed_samples": malformed_samples,
-                          "response_line_count": len(response_lines), "response_preview": (response.text or "")[:1200],
-                          "tm1_kst": start_kst, "tm2_kst": end_kst}
+        daily_totals[stamp] = rn_day
+
+    observations = {}
+    ordered = sorted(daily_totals.items())
+    skipped = 0
+    for index, (stamp, total) in enumerate(ordered):
+        if index == 0:
+            skipped += 1
+            continue
+        previous_stamp, previous_total = ordered[index - 1]
+        if stamp - previous_stamp != timedelta(hours=1):
+            skipped += 1
+            continue
+        if stamp.date() == previous_stamp.date():
+            hourly = total - previous_total
+            if hourly < -0.05:
+                skipped += 1
+                continue
+            hourly = max(0.0, hourly)
+        else:
+            # RN_DAY resets at local midnight; current value is the new day's accumulation.
+            hourly = total
+        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": round(hourly, 3)}
+    return observations, {
+        "records": len(observations), "raw_asos_rows": len(daily_totals),
+        "malformed": malformed, "skipped_unpaired_or_reset": skipped,
+        "tm1_kst": start_kst, "tm2_kst": end_kst,
+        "source_field": "RN_DAY; hourly increments derived from consecutive observations",
+    }
 
 def compare_with_asos(rows, observations, cycle_utc):
     """Compare forecast raw/delta hypotheses against hourly ASOS RN, without converting production data."""
@@ -281,7 +304,7 @@ def main():
             asos_rows, asos_meta = asos_cache[cache_key]
             observation_comparison = compare_with_asos(rows, asos_rows, tmfc)
             observation_comparison["asos_fetch"] = asos_meta
-            print("  ASOS RN FETCH " + json.dumps({k: v for k, v in asos_meta.items() if k != "response_preview"}, ensure_ascii=False) + " PREVIEW=" + repr(asos_meta.get("response_preview", "")[:180]))
+            print("  ASOS RN_DAY " + json.dumps(asos_meta, ensure_ascii=False))
             nearest = min(row["grid_distance_km"] for row in rows)
             if nearest > model["distance_limit_km"]:
                 failures.append(f"{model_key}/{station['stn']}: grid distance {nearest:.2f} km exceeds limit")
