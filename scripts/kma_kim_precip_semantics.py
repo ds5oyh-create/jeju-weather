@@ -26,7 +26,7 @@ STATIONS = [
 ]
 MODELS = [
     {"group": "KIMR", "var": "RAIN", "unit": "mm", "hf2": 24, "hf_int": 1, "distance_limit_km": 12.0},
-    {"group": "KIMG", "var": "prec_acc", "unit": "kg/m2", "hf2": 48, "hf_int": 3, "distance_limit_km": 15.0},
+    {"group": "KIMG", "var": "prec_acc", "unit": "kg/m2", "hf2": 48, "hf_int": 1, "distance_limit_km": 15.0},
     {"group": "KIML", "var": "RAIN", "unit": "mm", "hf2": 48, "hf_int": 1, "distance_limit_km": 5.0},
 ]
 
