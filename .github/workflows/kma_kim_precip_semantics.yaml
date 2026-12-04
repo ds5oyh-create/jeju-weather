@@ -53,10 +53,15 @@ jobs:
           from datetime import datetime, timedelta, timezone
           raw = os.environ.get("REQUESTED_TMFC", "AUTO").strip()
           if raw.upper() == "AUTO":
-              now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-              latest = now.replace(hour=(now.hour // 6) * 6)
-              latest_published = latest - timedelta(hours=6)
-              cycles = [(latest_published - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
+              import json
+              from pathlib import Path
+              report = json.loads(Path("kim_precip_reports/asos_rain_events.json").read_text(encoding="utf-8"))
+              ranked = report.get("candidate_issue_cycles_ranked", [])
+              # Prefer cycles selected from real positive ASOS rainfall, not merely the latest dry cycles.
+              cycles = [item["cycle_utc"] for item in ranked if item.get("rain_records", 0) > 0][:3]
+              if not cycles:
+                  raise SystemExit("No positive ASOS rain-event candidate cycles were found; refusing to fall back to dry latest cycles.")
+              print("Selected historical ASOS rain-event cycles: " + ",".join(cycles))
           else:
               cycles = [item.strip() for item in raw.split(",") if item.strip()]
           import re
