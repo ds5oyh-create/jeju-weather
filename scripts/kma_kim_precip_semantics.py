@@ -96,7 +96,7 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         if not line or line.startswith("#"):
             continue
         fields = line.replace(",", " ").split()
-        if len(fields) <= 43 or not re.fullmatch(r"\\d{12}", fields[0]):
+        if len(fields) <= 15 or not re.fullmatch(r"\\d{12}", fields[0]):
             malformed += 1
             continue
         if fields[1] != str(station_id):
@@ -104,13 +104,12 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         try:
             stamp = datetime.strptime(fields[0], "%Y%m%d%H%M")
             rn = float(fields[15])  # ASOS RN: precipitation amount (mm)
-            ir = fields[43]         # precipitation observation flag
         except (ValueError, IndexError):
             malformed += 1
             continue
         if stamp.minute != 0 or not math.isfinite(rn) or rn < 0 or rn >= 1.0e19:
             continue
-        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn, "ir": ir}
+        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn}
     return observations, {"records": len(observations), "malformed": malformed,
                           "tm1_kst": start_kst, "tm2_kst": end_kst}
 
