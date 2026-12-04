@@ -208,6 +208,7 @@ def main():
         "models": {},
     }
     failures = []
+    asos_cache = {}
 
     for model in MODELS:
         model_key = model["group"]
