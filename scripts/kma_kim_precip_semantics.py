@@ -193,7 +193,9 @@ def main():
             }
             report["models"][model_key]["stations"][str(station["stn"])] = station_result
             print(f"  PASS rows={len(rows)} leads={rows[0]['lead_hour']}..{rows[-1]['lead_hour']} "
-                  f"grid={nearest:.2f}km negative_adjacent_deltas={negative_count}")
+                  f"grid={nearest:.2f}km negative_adjacent_deltas={negative_count} "
+                  f"small_negative_deltas={small_negative_count} "
+                  f"raw_negative_values={sum(1 for row in rows if row[\"raw_value\"] < 0)}")
             print("  LEAD / VALID(UTC) / RAW(" + model["unit"] + ") / DELTA(raw units; diagnostic only)")
             for index, row in enumerate(rows):
                 delta_text = "—" if index == 0 else f'{deltas[index-1]["delta_raw_units"]:+.3f}'
