@@ -53,7 +53,7 @@ def main():
                     stamp=datetime.strptime(f[0],"%Y%m%d%H%M").replace(tzinfo=kst)
                     rn=float(f[15]); ir=int(float(f[44]))
                 except (ValueError,IndexError,OverflowError): continue
-                if ir not in (1,4) or not math.isfinite(rn) or not 0.1<=rn<1.0e19: continue
+                if ir not in (1,2) or not math.isfinite(rn) or not 0.1<=rn<1.0e19: continue
                 valid=stamp.astimezone(timezone.utc)
                 target=valid-timedelta(hours=24)
                 cycle=target.replace(hour=(target.hour//6)*6,minute=0,second=0,microsecond=0)
