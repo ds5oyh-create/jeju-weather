@@ -55,7 +55,7 @@ def parse_rows(body, expected_cycle):
         except (ValueError, OverflowError):
             malformed += 1
             continue
-        if (cycle != expected_cycle or not re.fullmatch(r"\\d{10}", valid_time)
+        if (cycle != expected_cycle or not re.fullmatch(r"\d{10}", valid_time)
             or lead < 0 or not math.isfinite(lon) or not -180 <= lon <= 180
             or not math.isfinite(lat) or not -90 <= lat <= 90
             or not math.isfinite(value) or abs(value) >= 1.0e19):
@@ -92,7 +92,7 @@ def main():
         tmfc = now.replace(hour=(now.hour // 6) * 6).strftime("%Y%m%d%H")
     else:
         tmfc = args.tmfc
-        if not re.fullmatch(r"\\d{10}", tmfc):
+        if not re.fullmatch(r"\d{10}", tmfc):
             print("ERROR: --tmfc must be AUTO or UTC YYYYMMDDHH.")
             return 2
 
