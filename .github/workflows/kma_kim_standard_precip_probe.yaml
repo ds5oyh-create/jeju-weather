@@ -1,6 +1,11 @@
 name: KIM Standardized Precipitation Variable Probe (Read-only)
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/kma_kim_standard_precip_probe.py"
+      - ".github/workflows/kma_kim_standard_precip_probe.yaml"
   workflow_dispatch:
     inputs:
       tmfc:
