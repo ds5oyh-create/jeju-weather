@@ -7,6 +7,13 @@ on:
     paths:
       - "scripts/snowfall_model_coverage_probe.py"
       - ".github/workflows/snowfall_model_coverage.yaml"
+  pull_request:
+    branches:
+      - main
+      - diagnostic/kim-standard-precip-variables
+    paths:
+      - "scripts/snowfall_model_coverage_probe.py"
+      - ".github/workflows/snowfall_model_coverage.yaml"
   workflow_dispatch:
 
 permissions:
