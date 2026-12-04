@@ -91,6 +91,7 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
     response.raise_for_status()
     observations = {}
     malformed = 0
+    malformed_samples = []
     for line in (response.text or "").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -98,6 +99,8 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         fields = line.replace(",", " ").split()
         if len(fields) <= 15 or not re.fullmatch(r"\\d{12}", fields[0]):
             malformed += 1
+            if len(malformed_samples) < 2:
+                malformed_samples.append(line[:500])
             continue
         if fields[1] != str(station_id):
             continue
@@ -110,7 +113,7 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         if stamp.minute != 0 or not math.isfinite(rn) or rn < 0 or rn >= 1.0e19:
             continue
         observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn}
-    return observations, {"records": len(observations), "malformed": malformed,
+    return observations, {"records": len(observations), "malformed": malformed, "malformed_samples": malformed_samples,
                           "tm1_kst": start_kst, "tm2_kst": end_kst}
 
 def compare_with_asos(rows, observations, cycle_utc):
