@@ -289,7 +289,8 @@ def main():
             station_result = {
                 "station": station, "status": "ok" if nearest <= model["distance_limit_km"] else "grid_distance_check",
                 "grid_distance_km": nearest, "parse_stats": parse_stats,
-                "rows": rows, "adjacent_differences_diagnostic_only": deltas,\n                "asos_rn_comparison": observation_comparison,
+                "rows": rows, "adjacent_differences_diagnostic_only": deltas,
+                "asos_rn_comparison": observation_comparison,
                 "summary": {
                     "row_count": len(rows), "first_lead": rows[0]["lead_hour"],
                     "last_lead": rows[-1]["lead_hour"],
