@@ -130,7 +130,7 @@ jobs:
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
           elif scope == "retry_failed":
-              print("Failed-request retry plan: KIMR 제주(184) 06 UTC; KIML 성산(188) 00/12 UTC; KIML 서귀포(189) 12 UTC.")
+              print("Failed-request retry plan (6 requests): KIMR 제주(184) 00 UTC; KIMR 제주·고산·성산·서귀포(184/185/188/189) 06 UTC; KIML 성산(188) 12 UTC.")
           print("Read-only: no production files or learned data will be changed.")
 
           models = [
