@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "scripts/kma_kim_precip_semantics.py"
+      - "scripts/kma_asos_rain_event_scan.py"
       - ".github/workflows/kma_kim_precip_semantics.yaml"
 
 permissions:
