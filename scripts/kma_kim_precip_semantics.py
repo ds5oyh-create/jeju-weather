@@ -145,7 +145,8 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         "malformed": malformed, "skipped_unpaired_or_reset": skipped,
         "tm1_kst": start_kst, "tm2_kst": end_kst,
         "source_field": "RN_DAY; hourly increments derived from consecutive observations",
-        "raw_row_samples": [line for line in response_lines if line and not line.startswith("#")][:2],\n        "header_samples": header_samples,
+        "raw_row_samples": [line for line in response_lines if line and not line.startswith("#")][:2],
+        "header_samples": header_samples,
     }
 
 def compare_with_asos(rows, observations, cycle_utc):
