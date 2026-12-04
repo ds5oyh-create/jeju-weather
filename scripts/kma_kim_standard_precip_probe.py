@@ -136,7 +136,8 @@ def main():
         "sweep_skipped_reason": report.get("sweep_skipped_reason"),
     }, ensure_ascii=False))
     print(f"REPORT: {out}")
-    return 0 if code == 200 else 1
+    # 401/403 are valid diagnostic outcomes (credentials/access not enabled), not script crashes.
+    return 0 if code in (200, 401, 403) else 1
 
 
 if __name__ == "__main__":
