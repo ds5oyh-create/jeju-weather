@@ -185,7 +185,8 @@ def main():
                 "summary": {
                     "row_count": len(rows), "first_lead": rows[0]["lead_hour"],
                     "last_lead": rows[-1]["lead_hour"],
-                    "negative_adjacent_difference_count": negative_count,\n                    "small_negative_adjacent_difference_count": small_negative_count,
+                    "negative_adjacent_difference_count": negative_count,
+                    "small_negative_adjacent_difference_count": small_negative_count,
                     "min_raw_value": min(row["raw_value"] for row in rows),
                     "max_raw_value": max(row["raw_value"] for row in rows),
                 },
