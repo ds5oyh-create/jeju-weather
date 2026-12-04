@@ -77,6 +77,104 @@ def parse_rows(body, expected_cycle):
     return list(deduped.values()), {"malformed": malformed, "invalid_or_wrong_cycle": invalid,
                                     "duplicate_leads": sorted(set(duplicates))}
 
+
+ASOS_ENDPOINT = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php"
+
+def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
+    """Fetch hourly ASOS RN observations. API timestamps are KST."""
+    cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+    start_kst = (cycle + timedelta(hours=9)).strftime("%Y%m%d%H%M")
+    end_kst = (cycle + timedelta(hours=57)).strftime("%Y%m%d%H%M")
+    params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
+              "help": "0", "disp": "0", "authKey": key}
+    response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
+    response.raise_for_status()
+    observations = {}
+    malformed = 0
+    for line in (response.text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.replace(",", " ").split()
+        if len(fields) <= 43 or not re.fullmatch(r"\\d{12}", fields[0]):
+            malformed += 1
+            continue
+        if fields[1] != str(station_id):
+            continue
+        try:
+            stamp = datetime.strptime(fields[0], "%Y%m%d%H%M")
+            rn = float(fields[15])  # ASOS RN: precipitation amount (mm)
+            ir = fields[43]         # precipitation observation flag
+        except (ValueError, IndexError):
+            malformed += 1
+            continue
+        if stamp.minute != 0 or not math.isfinite(rn) or rn < 0 or rn >= 1.0e19:
+            continue
+        observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn, "ir": ir}
+    return observations, {"records": len(observations), "malformed": malformed,
+                          "tm1_kst": start_kst, "tm2_kst": end_kst}
+
+def compare_with_asos(rows, observations, cycle_utc):
+    """Compare forecast raw/delta hypotheses against hourly ASOS RN, without converting production data."""
+    cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+    cumulative_pairs = []
+    interval_pairs = []
+    missing_cumulative = 0
+    missing_interval = 0
+    negative_deltas = 0
+    for row in rows:
+        lead = row["lead_hour"]
+        valid = datetime.strptime(row["valid_time_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
+        if lead <= 0:
+            continue
+        expected = [cycle + timedelta(hours=h) for h in range(1, lead + 1)]
+        keys = [(stamp + timedelta(hours=9)).strftime("%Y%m%d%H") for stamp in expected]
+        if all(key in observations for key in keys):
+            observed_cumulative = sum(observations[key]["rn_mm"] for key in keys)
+            cumulative_pairs.append((row["raw_value"], observed_cumulative, lead))
+        else:
+            missing_cumulative += 1
+
+    for previous, current in zip(rows, rows[1:]):
+        gap = current["lead_hour"] - previous["lead_hour"]
+        if gap <= 0:
+            continue
+        delta = current["raw_value"] - previous["raw_value"]
+        if delta < -0.02:
+            negative_deltas += 1
+            continue
+        expected = [datetime.strptime(current["valid_time_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
+                    - timedelta(hours=h) for h in range(gap - 1, -1, -1)]
+        keys = [(stamp + timedelta(hours=9)).strftime("%Y%m%d%H") for stamp in expected]
+        if all(key in observations for key in keys):
+            observed_interval = sum(observations[key]["rn_mm"] for key in keys)
+            interval_pairs.append((delta, observed_interval, gap))
+        else:
+            missing_interval += 1
+
+    def stats(pairs):
+        if not pairs:
+            return {"n": 0, "mae_mm": None, "bias_mm": None, "forecast_sum_mm": None,
+                    "observed_sum_mm": None, "lead_gaps": {}}
+        errors = [forecast - observed for forecast, observed, _ in pairs]
+        return {
+            "n": len(pairs),
+            "mae_mm": round(sum(abs(e) for e in errors) / len(errors), 4),
+            "bias_mm": round(sum(errors) / len(errors), 4),
+            "forecast_sum_mm": round(sum(x[0] for x in pairs), 4),
+            "observed_sum_mm": round(sum(x[1] for x in pairs), 4),
+            "lead_gaps": {str(g): sum(1 for x in pairs if x[2] == g)
+                          for g in sorted(set(x[2] for x in pairs))},
+        }
+    return {
+        "interpretation": "exploratory only; no accumulation rule is certified",
+        "raw_value_vs_observed_cumulative_since_issue": stats(cumulative_pairs),
+        "adjacent_delta_vs_observed_interval_sum": stats(interval_pairs),
+        "missing_cumulative_matches": missing_cumulative,
+        "missing_interval_matches": missing_interval,
+        "large_negative_forecast_deltas_excluded": negative_deltas,
+    }
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--tmfc", default="AUTO", help="AUTO or issue time UTC YYYYMMDDHH")
@@ -162,6 +260,17 @@ def main():
                 row["grid_distance_km"] = round(
                     distance_km(station["lat"], station["lon"], row["grid_lat"], row["grid_lon"]), 3
                 )
+            cache_key = station["stn"]
+            if cache_key not in asos_cache:
+                try:
+                    asos_cache[cache_key] = fetch_asos_hourly_rain(
+                        session, key, station["stn"], tmfc
+                    )
+                except requests.RequestException as exc:
+                    asos_cache[cache_key] = ({}, {"error": f"{type(exc).__name__}: {str(exc)[:160]}"})
+            asos_rows, asos_meta = asos_cache[cache_key]
+            observation_comparison = compare_with_asos(rows, asos_rows, tmfc)
+            observation_comparison["asos_fetch"] = asos_meta
             nearest = min(row["grid_distance_km"] for row in rows)
             if nearest > model["distance_limit_km"]:
                 failures.append(f"{model_key}/{station['stn']}: grid distance {nearest:.2f} km exceeds limit")
@@ -181,7 +290,7 @@ def main():
             station_result = {
                 "station": station, "status": "ok" if nearest <= model["distance_limit_km"] else "grid_distance_check",
                 "grid_distance_km": nearest, "parse_stats": parse_stats,
-                "rows": rows, "adjacent_differences_diagnostic_only": deltas,
+                "rows": rows, "adjacent_differences_diagnostic_only": deltas,\n                "asos_rn_comparison": observation_comparison,
                 "summary": {
                     "row_count": len(rows), "first_lead": rows[0]["lead_hour"],
                     "last_lead": rows[-1]["lead_hour"],
