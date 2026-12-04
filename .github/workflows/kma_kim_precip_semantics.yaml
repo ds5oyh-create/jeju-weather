@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "AUTO 또는 발표시각 UTC YYYYMMDDHH"
+        description: "AUTO(최근 3개 발표주기) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
         required: false
         default: "AUTO"
         type: string
@@ -20,7 +20,7 @@ permissions:
 jobs:
   inspect-precipitation-sequences:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,19 +35,58 @@ jobs:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
 
-      - name: Collect raw KIM precipitation sequences
+      - name: Resolve issue cycles
+        id: cycles
         env:
-          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc || 'AUTO' }}
         run: |
-          python -m py_compile scripts/kma_kim_precip_semantics.py
-          python scripts/kma_kim_precip_semantics.py --tmfc "$REQUESTED_TMFC"
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          from datetime import datetime, timedelta, timezone
+          raw = os.environ.get("REQUESTED_TMFC", "AUTO").strip()
+          if raw.upper() == "AUTO":
+              now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+              latest = now.replace(hour=(now.hour // 6) * 6)
+              cycles = [(latest - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
+          else:
+              cycles = [item.strip() for item in raw.split(",") if item.strip()]
+          import re
+          if not cycles or any(not re.fullmatch(r"\d{10}", item) for item in cycles):
+              raise SystemExit("tmfc must be AUTO or comma-separated UTC YYYYMMDDHH values")
+          if len(set(cycles)) != len(cycles):
+              raise SystemExit("duplicate issue cycles are not allowed")
+          print("values=" + ",".join(cycles))
+          print("count=" + str(len(cycles)))
+          PY
+          echo "Issue cycles: $(grep '^values=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 
-      - name: Upload read-only diagnostic report
-        if: always() && hashFiles('kim_precip_semantics_report.json') != ''
+      - name: Collect raw KIM precipitation sequences for each cycle
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          ISSUE_CYCLES: ${{ steps.cycles.outputs.values }}
+        run: |
+          python -m py_compile scripts/kma_kim_precip_semantics.py
+          mkdir -p kim_precip_reports
+          failed=0
+          IFS=',' read -ra cycles <<< "$ISSUE_CYCLES"
+          for cycle in "${cycles[@]}"; do
+            echo "::group::KIM precipitation cycle $cycle"
+            if python scripts/kma_kim_precip_semantics.py --tmfc "$cycle" --output "kim_precip_reports/kim_precip_semantics_${cycle}.json"; then
+              echo "CYCLE_RESULT $cycle PASS"
+            else
+              echo "CYCLE_RESULT $cycle FAIL"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          echo "MULTI_CYCLE_RESULT failed=$failed cycles=$ISSUE_CYCLES"
+          exit "$failed"
+
+      - name: Upload read-only diagnostic reports
+        if: always() && hashFiles('kim_precip_reports/*.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: kim-precipitation-semantics-report
-          path: kim_precip_semantics_report.json
+          name: kim-precipitation-semantics-reports
+          path: kim_precip_reports/*.json
           if-no-files-found: warn
           retention-days: 14
