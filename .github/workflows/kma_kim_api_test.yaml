@@ -96,7 +96,7 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full"):
+          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only"):
               print("ERROR: scope must be failed_only, compare, cycle_matrix, retry_failed, or full.")
               sys.exit(1)
 
