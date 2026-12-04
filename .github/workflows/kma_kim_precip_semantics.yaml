@@ -61,7 +61,7 @@ jobs:
               cycles = [item["cycle_utc"] for item in ranked if int(item.get("rain_records", 0)) > 0][:3]
               if not cycles:
                   raise SystemExit("No positive ASOS rain-event candidate cycles were found. Report keys: " + ",".join(report.keys()))
-              print("Selected historical ASOS rain-event cycles: " + ",".join(cycles))
+              # Keep stdout reserved for GitHub Actions output-file commands.
           else:
               cycles = [item.strip() for item in raw.split(",") if item.strip()]
           import re
