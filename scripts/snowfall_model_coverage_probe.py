@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Read-only snowfall/snow-depth coverage probe for Jeju forecast models.
+
+This diagnostic does not write production caches, scores, snapshots, or weights.
+It tests each Open-Meteo model independently, NASA GEOS-FP land fields, and
+discovers KIM snow-variable identifiers from the official KMA variable PDF
+before probing the KIMR/KIMG/KIML point API.
+"""
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+import requests
+
+KST = timezone(timedelta(hours=9))
+OUT = Path("snowfall_diagnostic_report.json")
+STATIONS = [
+    ("제주", 33.5141, 126.5297),
+    ("고산", 33.2938, 126.1628),
+    ("성산", 33.3868, 126.8802),
+    ("서귀포", 33.2461, 126.5653),
+]
+OPEN_METEO_MODELS = [
+    "ecmwf_ifs025", "ecmwf_ifs", "ecmwf_aifs025_single", "gfs_seamless",
+    "icon_seamless", "ukmo_seamless", "jma_seamless", "cma_grapes_global",
+    "meteofrance_seamless", "gem_seamless",
+]
+KIM_MODELS = [
+    ("KIMR", "R030"), ("KIMG", "NE57"), ("KIML", "L010"),
+]
+KIM_PDF = (
+    "https://apihub.kma.go.kr/getAttachFile.do?"
+    "fileName=%ED%95%9C%EA%B5%AD%ED%98%95+%EC%88%98%EC%B9%98%EB%AA%A8%EB%8D%B8"
+    "%28KIM%29+%EB%B3%80%EC%88%98%EC%A0%95%EB%B3%B4.pdf"
+)
+KIM_POINT = "https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_pt_txt2_std"
+NASA_BASE = "https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast"
+
+def record(section, **kwargs):
+    print(json.dumps({"section": section, **kwargs}, ensure_ascii=False), flush=True)
+
+def probe_open_meteo(session, report):
+    variables = [
+        "snowfall", "snow_depth", "snowfall_probability",
+        "precipitation_type", "freezing_level_height",
+    ]
+    for model in OPEN_METEO_MODELS:
+        for name, lat, lon in STATIONS:
+            params = {
+                "latitude": lat, "longitude": lon,
+                "hourly": ",".join(variables),
+                "models": model, "timezone": "Asia/Seoul",
+                "forecast_days": 2,
+            }
+            item = {"model": model, "station": name}
+            try:
+                response = session.get(
+                    "https://api.open-meteo.com/v1/forecast",
+                    params=params, timeout=(8, 25),
+                )
+                item["http_status"] = response.status_code
+                if response.status_code == 200:
+                    data = response.json()
+                    hourly = data.get("hourly", {})
+                    units = data.get("hourly_units", {})
+                    item["timezone"] = data.get("timezone")
+                    item["fields"] = {}
+                    for var in variables:
+                        vals = hourly.get(var)
+                        valid = [v for v in (vals or []) if isinstance(v, (int, float))]
+                        item["fields"][var] = {
+                            "present": var in hourly,
+                            "valid_count": len(valid),
+                            "total_count": len(vals) if isinstance(vals, list) else 0,
+                            "unit": units.get(var),
+                            "min": min(valid) if valid else None,
+                            "max": max(valid) if valid else None,
+                        }
+                else:
+                    item["error"] = response.text[:300]
+            except Exception as exc:
+                item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
+            report["open_meteo"].append(item)
+            record("open_meteo", **item)
+            time.sleep(0.25)
+
+def parse_kim_variables(pdf_bytes):
+    try:
+        from pypdf import PdfReader
+        import io
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    except Exception as exc:
+        return [], "", f"{type(exc).__name__}: {exc}"
+    lines = text.splitlines()
+    hits = []
+    # Keep full nearby context; identifier extraction is conservative and logged.
+    for i, line in enumerate(lines):
+        if re.search(r"적설|신적설|강설|snow.?depth|snowfall|snow mass", line, re.I):
+            context = " | ".join(x.strip() for x in lines[max(0, i-1):min(len(lines), i+2)] if x.strip())
+            hits.append(context[:500])
+    candidates = set()
+    for line in lines:
+        if re.search(r"적설|신적설|강설|snow.?depth|snowfall|snow mass", line, re.I):
+            m = re.match(r"^\s*([A-Za-z][A-Za-z0-9_]{0,19})\s{1,}", line)
+            if m:
+                candidates.add(m.group(1))
+    return sorted(candidates), "\n".join(hits[:50]), None
+
+def probe_kim(session, report):
+    key = os.environ.get("KMA_AUTH_KEY", "").strip()
+    if not key:
+        report["kim"]["status"] = "SKIPPED_NO_KMA_AUTH_KEY"
+        record("kim", status=report["kim"]["status"])
+        return
+    try:
+        pdf = session.get(KIM_PDF, timeout=(10, 40))
+        pdf.raise_for_status()
+        candidates, context, parse_error = parse_kim_variables(pdf.content)
+        report["kim"]["pdf_http_status"] = pdf.status_code
+        report["kim"]["variable_context"] = context
+        report["kim"]["pdf_parse_error"] = parse_error
+        report["kim"]["candidate_variables"] = candidates
+    except Exception as exc:
+        report["kim"]["status"] = "OFFICIAL_VARIABLE_PDF_FETCH_FAILED"
+        report["kim"]["error"] = f"{type(exc).__name__}: {str(exc)[:250]}"
+        record("kim", **report["kim"])
+        return
+    record("kim_variable_reference", candidates=candidates, context=context[:4000], parse_error=parse_error)
+    if not candidates:
+        report["kim"]["status"] = "VARIABLE_CODES_NOT_EXTRACTED_MANUAL_REVIEW_REQUIRED"
+        record("kim", status=report["kim"]["status"])
+        return
+
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    latest = now.replace(hour=(now.hour // 6) * 6)
+    cycle = latest.strftime("%Y%m%d%H")
+    for model, nwp in KIM_MODELS:
+        for variable in candidates:
+            item = {"model": model, "nwp": nwp, "variable": variable, "cycle_utc": cycle}
+            params = {
+                "group": model, "nwp": nwp, "data": "U", "name": variable,
+                "tmfc": cycle, "hf": "0", "disp": "A", "help": "1",
+                "lat": "33.3868", "lon": "126.8802", "authKey": key,
+            }
+            try:
+                response = session.get(KIM_POINT, params=params, timeout=(10, 35))
+                body = response.text or ""
+                item["http_status"] = response.status_code
+                item["body_preview"] = body[:450]
+                item["valid_payload_hint"] = (
+                    response.status_code == 200
+                    and bool(body.strip())
+                    and "Variable not found" not in body
+                    and "Error" not in body[:250]
+                )
+            except Exception as exc:
+                item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
+            report["kim"]["probes"].append(item)
+            record("kim_probe", **item)
+            time.sleep(1.0)
+    report["kim"]["status"] = "PROBED" if report["kim"]["probes"] else "NO_PROBES"
+
+def probe_nasa(session, report):
+    dataset = f"{NASA_BASE}/tavg1_2d_lnd_Nx.latest"
+    item = {"dataset": dataset, "variables": ["SNODP", "PRECSNO", "SNOMAS"]}
+    try:
+        das = session.get(dataset + ".das", timeout=(8, 20))
+        item["das_http_status"] = das.status_code
+        item["das_preview"] = das.text[:5000]
+        if das.status_code == 200:
+            declared = []
+            for var in item["variables"]:
+                if re.search(rf"^\s*{var}\s*\{{", das.text, re.M):
+                    declared.append(var)
+            item["declared_variables"] = declared
+            if declared:
+                # Probe a single Jeju grid cell and the first three forecast times.
+                lat_idx, lon_idx = 494, 981
+                query = ",".join(
+                    f"{var}[0:1:2][{lat_idx}:1:{lat_idx}][{lon_idx}:1:{lon_idx}]"
+                    for var in declared
+                )
+                data = session.get(dataset + ".ascii?" + query, timeout=(10, 35))
+                item["data_http_status"] = data.status_code
+                item["data_preview"] = data.text[:5000]
+                item["data_bytes"] = len(data.content)
+    except Exception as exc:
+        item["error"] = f"{type(exc).__name__}: {str(exc)[:250]}"
+    report["nasa"] = item
+    record("nasa", **item)
+
+def main():
+    session = requests.Session()
+    session.headers.update({"User-Agent": "JejuWeather-Snow-Diagnostic/1.0"})
+    report = {
+        "started_at_utc": datetime.now(timezone.utc).isoformat(),
+        "stations": [{"name": n, "lat": la, "lon": lo} for n, la, lo in STATIONS],
+        "open_meteo": [],
+        "nasa": {},
+        "kim": {"probes": []},
+        "scope": "Read-only discovery only; no production data, model scores, or weights are modified.",
+    }
+    probe_open_meteo(session, report)
+    probe_nasa(session, report)
+    probe_kim(session, report)
+    report["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
+    OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"REPORT_SAVED={OUT}", flush=True)
+    print(f"OPEN_METEO_REQUESTS={len(report['open_meteo'])}", flush=True)
+    print(f"NASA_DATASET_STATUS={report['nasa'].get('das_http_status', report['nasa'].get('error', 'UNKNOWN'))}", flush=True)
+    print(f"KIM_STATUS={report['kim'].get('status', 'UNKNOWN')}", flush=True)
+    # This is an availability diagnostic: provider-specific failures are evidence, not CI failures.
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
