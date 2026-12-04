@@ -84,7 +84,12 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
     """Fetch hourly ASOS RN observations. API timestamps are KST."""
     cycle = datetime.strptime(cycle_utc, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     start_kst = (cycle + timedelta(hours=9)).strftime("%Y%m%d%H%M")
-    end_kst = (cycle + timedelta(hours=57)).strftime("%Y%m%d%H%M")
+    requested_end = cycle + timedelta(hours=57)
+    now_kst = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=9))).replace(minute=0, second=0, microsecond=0)
+    end_dt = min(requested_end, now_kst.astimezone(timezone.utc))
+    end_kst = end_dt.astimezone(timezone(timedelta(hours=9))).strftime("%Y%m%d%H%M")
+    if end_dt < cycle:
+        return {}, {"records": 0, "malformed": 0, "reason": "issue_cycle_not_yet_observed", "tm1_kst": start_kst, "tm2_kst": end_kst}
     params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
               "help": "0", "disp": "0", "authKey": key}
     response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
