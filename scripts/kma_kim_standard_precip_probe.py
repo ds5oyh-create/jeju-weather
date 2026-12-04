@@ -53,27 +53,27 @@ def main():
         {"api": "2.2.2 latlon access", "endpoint": POINT_ENDPOINT,
          "params": {**common, "group": "KIML", "nwp": "L010", "data": "P",
                     "name": "U,W", "lat": "38", "lon": "150"}},
-        # Jeju-focused precipitation candidates. KIMG grid coordinates are
-        # approximate for 126.5E, 33.5N; response headers verify actual location.
+        # Jeju-focused precipitation candidates. data=P selects the precipitation
+        # field class; response headers verify the nearest model-grid location.
         {"api": "KIMG Jeju prec_acc", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "U",
+         "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "P",
                     "name": "prec_acc", "X": "1518", "Y": "1482", "level": "0"}},
         {"api": "KIMG Jeju RAIN candidate", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "U",
+         "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "P",
                     "name": "RAIN", "X": "1518", "Y": "1482", "level": "0"}},
         {"api": "KIML Jeju RAIN", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIML", "nwp": "L010", "data": "U",
+         "params": {**common, "group": "KIML", "nwp": "L010", "data": "P",
                     "name": "RAIN", "lat": "33.5", "lon": "126.5", "level": "0"}},
         {"api": "KIML Jeju prec_acc candidate", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIML", "nwp": "L010", "data": "U",
+         "params": {**common, "group": "KIML", "nwp": "L010", "data": "P",
                     "name": "prec_acc", "lat": "33.5", "lon": "126.5", "level": "0"}},
         # KIMR's published subdomain excludes Jeju; use an in-domain point
         # only to distinguish the regional model's variable naming.
         {"api": "KIMR in-domain RAIN", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIMR", "nwp": "R030", "data": "U",
+         "params": {**common, "group": "KIMR", "nwp": "R030", "data": "P",
                     "name": "RAIN", "lat": "35.0", "lon": "127.0", "level": "0"}},
         {"api": "KIMR in-domain prec_acc candidate", "endpoint": POINT_ENDPOINT,
-         "params": {**common, "group": "KIMR", "nwp": "R030", "data": "U",
+         "params": {**common, "group": "KIMR", "nwp": "R030", "data": "P",
                     "name": "prec_acc", "lat": "35.0", "lon": "127.0", "level": "0"}},
     ]
 
