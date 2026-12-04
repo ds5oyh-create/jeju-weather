@@ -1,6 +1,8 @@
 name: KMA KIM API Read-only Test
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tmfc:
@@ -20,6 +22,7 @@ on:
         type: choice
         options:
           - failed_only
+          - rain_only
           - compare
           - cycle_matrix
           - retry_failed
@@ -44,7 +47,7 @@ jobs:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
           REQUESTED_CYCLE_DATE: ${{ inputs.cycle_date }}
-          REQUEST_SCOPE: ${{ inputs.scope }}
+          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'rain_only') || 'failed_only' }}
         run: |
           python - <<'PY'
           try:
@@ -129,6 +132,13 @@ jobs:
                     "| KIML T2 at all four stations for historical UTC 2026120106.")
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
+          elif scope == "rain_only":
+              selected_jobs = []
+              for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
+                  model = next(m for m in models if m["group"] == group)
+                  variable = next(v for v in model["variables"] if v["code"] == code)
+                  for station in stations:
+                      selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "retry_failed":
               print("Failed-request retry plan: KIMR 제주(184) 06 UTC; KIML 성산(188) 00/12 UTC; KIML 서귀포(189) 12 UTC.")
           print("Read-only: no production files or learned data will be changed.")
@@ -392,6 +402,8 @@ jobs:
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "retry_failed":
               print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
+          elif scope == "rain_only":
+              print("\\nRESULT: PASS — KIMR RAIN, KIMG prec_acc, and KIML RAIN precipitation requests returned valid, geographically matched values at all four Jeju ASOS stations.")
           elif scope == "failed_only":
               print("\\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values.")
           else:
