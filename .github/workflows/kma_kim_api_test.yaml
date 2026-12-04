@@ -130,7 +130,6 @@ jobs:
           elif scope == "cycle_matrix":
               print("Cycle matrix plan: KIMR + KIML, T2, four Jeju ASOS stations, four official cycles (32 requests).")
           elif scope == "retry_failed":
-              print("Failed-request retry plan: KIMR 제주(184) 06 UTC; KIML 성산(188) 00/12 UTC; KIML 서귀포(189) 12 UTC.")
           print("Read-only: no production files or learned data will be changed.")
 
           models = [
@@ -358,7 +357,12 @@ jobs:
                   for tmfc in candidates
               ]
 
+          if scope == "retry_failed":
+              print("Retry validation plan (derived from actual request list):")
+              for model, station, variable, job_tmfc in selected_jobs:
+                  print(f"  - {model['group']} {station['name']}({station['stn']}) {variable['code']} | UTC {job_tmfc}")
           total_requests = len(selected_jobs)
+          print(f"Actual request count: {total_requests}")
           results = []
           for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs, start=1):
               print(f"\\n[{index}/{total_requests}] request: {model['group']} {station['name']}({station['stn']}) {variable['code']} | UTC {job_tmfc}")
@@ -391,7 +395,7 @@ jobs:
           elif scope == "cycle_matrix":
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "retry_failed":
-              print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
+              print(f"\\nRESULT: PASS — all {len(results)} configured retry-validation requests returned valid, cycle-matched, geographically matched values.")
           elif scope == "failed_only":
               print("\\nRESULT: PASS — focused KIML T2/RAIN availability checks returned valid, geographically matched values.")
           else:
