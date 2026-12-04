@@ -18,15 +18,21 @@ on:
       scope:
         description: "검증 범위"
         required: true
-        default: "failed_only"
+        default: "model_probe"
         type: choice
         options:
           - failed_only
           - rain_only
+          - model_probe
+          - multi_variable_probe
           - compare
           - cycle_matrix
           - retry_failed
           - full
+
+concurrency:
+  group: kma-kim-api-readonly
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -34,12 +40,13 @@ permissions:
 jobs:
   test-kim-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Sequential long-timeout diagnostics may take over an hour when KMA is slow.
+    timeout-minutes: 120
     steps:
       - name: Checkout station metadata
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.head.sha || 'main' }}
           persist-credentials: false
 
       - name: Validate KIM forecasts at Jeju ASOS locations (read-only)
@@ -47,7 +54,7 @@ jobs:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
           REQUESTED_CYCLE_DATE: ${{ inputs.cycle_date }}
-          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'rain_only') || 'failed_only' }}
+          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'multi_variable_probe') || 'failed_only' }}
         run: |
           python - <<'PY'
           try:
@@ -67,6 +74,7 @@ jobs:
           python - <<'PY'
           import json
           import math
+          from concurrent.futures import ThreadPoolExecutor, as_completed
           import os
           import re
           import sys
@@ -96,7 +104,7 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only"):
+          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only", "model_probe", "multi_variable_probe"):
               print("ERROR: scope must be failed_only, compare, cycle_matrix, retry_failed, or full.")
               sys.exit(1)
 
@@ -225,10 +233,10 @@ jobs:
               ("KIML", 188, "RAIN"),  # 성산
           }
 
-          session = requests.Session()
-          session.headers.update({"User-Agent": "JejuWeather-KIM-API-Test/1.2"})
-
           def test_one(model, variable, station, tmfc):
+              # One isolated session per worker avoids sharing mutable Session state.
+              session = requests.Session()
+              session.headers.update({"User-Agent": "JejuWeather-KIM-API-Test/1.3"})
               params = {
                   "group": model["group"],
                   "data": model["data"],
@@ -249,30 +257,62 @@ jobs:
               started = time.monotonic()
               try:
                   response = None
-                  if scope == "cycle_matrix":
-                      # The KMA endpoint intermittently accepts connections but delays
-                      # the response body. Allow bounded retries without parallel load.
-                      max_attempts, request_timeout, retry_sleep = 3, (10, 35), 3.0
-                  elif scope == "retry_failed":
-                      max_attempts, request_timeout, retry_sleep = 4, (10, 40), 3.0
+                  if scope == "retry_failed":
+                      max_attempts, request_timeout, retry_sleep = 4, (8, 35), 2.0
+                  elif scope == "multi_variable_probe":
+                      # Completeness over speed: retry slow KMA responses sequentially.
+                      # Worst-case runtime is bounded by the workflow's 120-minute limit.
+                      max_attempts, request_timeout, retry_sleep = 3, (10, 120), 20.0
+                  elif scope == "model_probe":
+                      max_attempts, request_timeout, retry_sleep = 1, (8, 35), 0.0
                   else:
-                      max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
+                      # Bounded retry policy plus a small worker pool shortens wall time
+                      # without flooding the KMA endpoint.
+                      max_attempts, request_timeout, retry_sleep = 2, (8, 25), 2.0
+                  matching_rows = []
+                  rows, invalid, malformed = [], 0, 0
+                  body = ""
                   for attempt in range(max_attempts):
                       attempt_started = time.monotonic()
                       try:
                           response = session.get(endpoint, params=params, timeout=request_timeout)
                           attempt_elapsed = time.monotonic() - attempt_started
-                          if scope == "retry_failed":
+                          body = (response.text or "").replace(auth_key, "[REDACTED]")
+                          rows, invalid, malformed = parse_rows(body)
+                          matching_rows = [row for row in rows if row["cycle"] == tmfc]
+                          if scope == "multi_variable_probe":
+                              print(
+                                  f"  ATTEMPT {attempt + 1}/{max_attempts}: HTTP {response.status_code}, "
+                                  f"elapsed={attempt_elapsed:.2f}s, bytes={len(response.content)}, "
+                                  f"cycle_matched_rows={len(matching_rows)}"
+                              )
+                          elif scope == "retry_failed":
                               print(
                                   f"  ATTEMPT {attempt + 1}/{max_attempts}: HTTP {response.status_code}, "
                                   f"elapsed={attempt_elapsed:.2f}s, bytes={len(response.content)}, "
                                   f"content-type={response.headers.get('Content-Type', 'unknown')}, "
                                   f"server-date={response.headers.get('Date', 'unknown')}"
                               )
-                          break
+                          # An HTTP response is not success unless it contains usable
+                          # rows for the requested issue cycle. Retry 5xx, non-200,
+                          # empty bodies, malformed bodies, and cycle mismatches.
+                          if response.status_code == 200 and matching_rows:
+                              break
+                          if attempt >= max_attempts - 1:
+                              break
+                          reason = (
+                              f"HTTP {response.status_code}"
+                              if response.status_code != 200
+                              else f"no valid rows for requested cycle (parsed={len(rows)})"
+                          )
+                          print(
+                              f"  {model['name']} / {station['name']} / {variable['code']}: "
+                              f"{reason} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})"
+                          )
+                          time.sleep(retry_sleep)
                       except requests.exceptions.RequestException as exc:
                           attempt_elapsed = time.monotonic() - attempt_started
-                          if scope == "retry_failed":
+                          if scope in ("retry_failed", "multi_variable_probe"):
                               print(
                                   f"  ATTEMPT {attempt + 1}/{max_attempts}: "
                                   f"{type(exc).__name__}, elapsed={attempt_elapsed:.2f}s, "
@@ -283,9 +323,6 @@ jobs:
                           print(f"  {model['name']} / {station['name']} / {variable['code']}: {type(exc).__name__} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
                           time.sleep(retry_sleep)
                   elapsed = time.monotonic() - started
-                  body = (response.text or "").replace(auth_key, "[REDACTED]")
-                  rows, invalid, malformed = parse_rows(body)
-                  matching_rows = [row for row in rows if row["cycle"] == tmfc]
                   cycle_mismatch = len(rows) - len(matching_rows)
                   if not matching_rows:
                       print(f"  {model['name']} / {station['name']} / {variable['label']} ({variable['code']}), 요청 UTC {tmfc}: HTTP {response.status_code}, {elapsed:.2f}s, 요청주기 일치 유효값 0, 다른 주기 유효행 {cycle_mismatch}, 결측 {invalid}, 형식오류 {malformed}")
@@ -306,15 +343,15 @@ jobs:
                   print("    VALID:", first["raw"][:220])
                   return ok, {"valid": len(rows), "invalid": invalid, "distance_km": dist}
               except requests.exceptions.ConnectTimeout:
-                  print(f"  {model['name']} / {station['name']}: CONNECT_TIMEOUT (connection was not established within timeout)")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: CONNECT_TIMEOUT (connection was not established within timeout)")
               except requests.exceptions.ReadTimeout:
-                  print(f"  {model['name']} / {station['name']}: READ_TIMEOUT (connection established; response was not received within timeout)")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: READ_TIMEOUT (connection established; response was not received within timeout)")
               except requests.exceptions.Timeout:
-                  print(f"  {model['name']} / {station['name']}: TIMEOUT ({type(sys.exc_info()[1]).__name__})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: TIMEOUT ({type(sys.exc_info()[1]).__name__})")
               except requests.exceptions.ConnectionError as exc:
-                  print(f"  {model['name']} / {station['name']}: CONNECTION_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: CONNECTION_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               except requests.exceptions.RequestException as exc:
-                  print(f"  {model['name']} / {station['name']}: REQUEST_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: REQUEST_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               return False, None
 
           # Build explicit (model, station, variable, issue_time) jobs.
@@ -337,6 +374,26 @@ jobs:
                   for cycle in candidates:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
+          elif scope == "multi_variable_probe":
+              selected_jobs = []
+              # Same Jeju ASOS point and issue cycle across all three models.
+              # Test every configured surface variable, including precipitation,
+              # sequentially so each timeout is attributable to one model-variable pair.
+              station = next(st for st in stations if st["stn"] == 184)
+              for group in ("KIMR", "KIMG", "KIML"):
+                  model = next(m for m in models if m["group"] == group)
+                  for variable in model["variables"]:
+                      selected_jobs.append((model, station, variable, candidates[0]))
+          elif scope == "model_probe":
+              selected_jobs = []
+              # Isolate model-side latency: one Jeju reference station, one request
+              # at a time, no automatic retry. This is an API responsiveness probe,
+              # not a precipitation-skill or accumulation-semantics test.
+              station = next(st for st in stations if st["stn"] == 184)
+              for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
+                  model = next(m for m in models if m["group"] == group)
+                  variable = next(v for v in model["variables"] if v["code"] == code)
+                  selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "rain_only":
               selected_jobs = []
               for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
@@ -369,12 +426,31 @@ jobs:
               ]
 
           total_requests = len(selected_jobs)
-          results = []
-          for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs, start=1):
-              print(f"\\n[{index}/{total_requests}] request: {model['group']} {station['name']}({station['stn']}) {variable['code']} | UTC {job_tmfc}")
-              results.append(test_one(model, variable, station, job_tmfc))
-              print(f"[{index}/{total_requests}] done")
-              time.sleep(0.10)
+          results = [None] * total_requests
+          isolated_probe = scope in ("model_probe", "multi_variable_probe")
+          max_workers = 1 if isolated_probe else 3
+          if scope == "multi_variable_probe":
+              request_policy = "sequential completeness probe: attempts=3, connect/read timeout=10/120s, 20s retry wait."
+          elif scope == "model_probe":
+              request_policy = "single-attempt responsiveness probe: connect/read timeout=8/35s."
+          else:
+              request_policy = "per-request attempts=2; connect/read timeout=8/25s."
+          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; {request_policy}")
+          with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="kim-api") as executor:
+              future_to_job = {
+                  executor.submit(test_one, model, variable, station, job_tmfc): (index, model, station, variable, job_tmfc)
+                  for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs)
+              }
+              completed = 0
+              for future in as_completed(future_to_job):
+                  index, model, station, variable, job_tmfc = future_to_job[future]
+                  try:
+                      results[index] = future.result()
+                  except Exception as exc:
+                      print(f"UNEXPECTED ERROR: {model['group']} {station['name']} {variable['code']} {job_tmfc}: {type(exc).__name__}: {str(exc)[:200]}")
+                      results[index] = (False, None)
+                  completed += 1
+                  print(f"PROGRESS: {completed}/{total_requests} complete; latest={model['group']} {station['name']} {variable['code']} | {job_tmfc}")
 
           if scope == "cycle_matrix":
               print("\\nOFFICIAL-CYCLE MATRIX SUMMARY (successful stations / 4):")
@@ -388,7 +464,7 @@ jobs:
                       print(f"  {group} {cycle} UTC: {passed}/4")
               print("Note: this is an availability snapshot at test time, not a guaranteed publication-delay measurement.")
 
-          failed_count = sum(1 for ok, _ in results if not ok)
+          failed_count = sum(1 for result in results if result is None or not result[0])
           if failed_count:
               print(f"\\nRESULT: FAILED — {failed_count}/{len(results)} requests had no valid rows, request errors, or an out-of-tolerance grid point.")
               print("Partial missing forecast leads are reported separately and do not by themselves invalidate a response with valid rows.")
@@ -402,6 +478,10 @@ jobs:
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "retry_failed":
               print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
+          elif scope == "multi_variable_probe":
+              print("\\nRESULT: PASS — sequential KIMR/KIMG/KIML multi-variable availability matrix returned valid, geographically matched values.")
+          elif scope == "model_probe":
+              print("\\nRESULT: PASS — sequential single-station KIMR/KIMG/KIML model responsiveness probe returned valid, geographically matched values.")
           elif scope == "rain_only":
               print("\\nRESULT: PASS — KIMR RAIN, KIMG prec_acc, and KIML RAIN precipitation requests returned valid, geographically matched values at all four Jeju ASOS stations.")
           elif scope == "failed_only":
@@ -413,3 +493,4 @@ jobs:
           print("This is a location/API validation only; it does not establish forecast skill or authorize production integration.")
           print("KIM-LENS ensemble access is not tested by these deterministic KIM APIs.")
           PY
+
