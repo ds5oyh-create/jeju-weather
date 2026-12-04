@@ -92,10 +92,11 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         return {}, {"records": 0, "malformed": 0, "reason": "issue_cycle_not_yet_observed",
                     "tm1_kst": start_kst, "tm2_kst": end_kst}
     params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
-              "help": "0", "disp": "0", "authKey": key}
+              "help": "1", "disp": "0", "authKey": key}
     response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
     response.raise_for_status()
     response_lines = (response.text or "").splitlines()
+    header_samples = [line.strip() for line in response_lines if line.strip().startswith("#")][:8]
     daily_totals = {}
     malformed = 0
     for line in response_lines:
@@ -144,7 +145,7 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         "malformed": malformed, "skipped_unpaired_or_reset": skipped,
         "tm1_kst": start_kst, "tm2_kst": end_kst,
         "source_field": "RN_DAY; hourly increments derived from consecutive observations",
-        "raw_row_samples": [line for line in response_lines if line and not line.startswith("#")][:2],
+        "raw_row_samples": [line for line in response_lines if line and not line.startswith("#")][:2],\n        "header_samples": header_samples,
     }
 
 def compare_with_asos(rows, observations, cycle_utc):
