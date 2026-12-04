@@ -47,7 +47,8 @@ jobs:
           if raw.upper() == "AUTO":
               now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
               latest = now.replace(hour=(now.hour // 6) * 6)
-              latest_published = latest - timedelta(hours=6)\n              cycles = [(latest_published - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
+              latest_published = latest - timedelta(hours=6)
+              cycles = [(latest_published - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(3)]
           else:
               cycles = [item.strip() for item in raw.split(",") if item.strip()]
           import re
