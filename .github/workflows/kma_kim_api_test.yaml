@@ -45,7 +45,7 @@ jobs:
       - name: Checkout station metadata
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.head.sha || 'main' }}
           persist-credentials: false
 
       - name: Validate KIM forecasts at Jeju ASOS locations (read-only)
