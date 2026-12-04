@@ -1,0 +1,54 @@
+name: KIMR Jeju All-Station RAIN Latency Survey
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tmfc:
+        description: "AUTO 또는 UTC 발표시각 YYYYMMDDHH"
+        required: false
+        default: "AUTO"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Run read-only KIMR survey for all Jeju stations
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          REQUESTED_TMFC: ${{ inputs.tmfc || 'AUTO' }}
+        run: |
+          python - <<'PY'
+          try:
+              import requests
+          except ImportError:
+              import subprocess, sys
+              subprocess.run([sys.executable, "-m", "pip", "install",
+                              "--disable-pip-version-check", "--retries", "1",
+                              "--timeout", "15", "requests"],
+                             check=True, timeout=60)
+          PY
+          python scripts/kma_kimr_jeju_station_latency.py
+
+      - name: Upload station latency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kimr-jeju-all-station-latency
+          path: |
+            kimr_jeju_station_latency.json
+            kimr_jeju_station_latency.csv
+          if-no-files-found: warn
+          retention-days: 14
