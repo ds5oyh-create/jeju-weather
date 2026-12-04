@@ -62,7 +62,7 @@ def main():
         {"api": "2.2.2 latlon access (Jeju)", "endpoint": POINT_ENDPOINT,
          "params": {**common, "group": "KIML", "nwp": "L010", "data": "U",
                     "name": "RAIN", "lat": "33.5", "lon": "126.5", "level": "0"}},
-        # Jeju-focused precipitation candidates. data=P selects the precipitation
+        # Jeju-focused precipitation candidates. data=U selects single-level
         # field class; response headers verify the nearest model-grid location.
         {"api": "KIMG Jeju prec_acc", "endpoint": POINT_ENDPOINT,
          "params": {**common, "group": "KIMG", "nwp": "NE57", "data": "U",
@@ -111,7 +111,7 @@ def main():
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print("SUMMARY " + json.dumps([
         {"api": item["api"], "http_status": item.get("http_status"),
-         "transport_error": item.get("transport_error")}
+         "variable_data_ok": item.get("variable_data_ok"), "value_row_count": item.get("value_row_count"), "api_errors": item.get("api_errors", []), "transport_error": item.get("transport_error")}
         for item in report["results"]
     ], ensure_ascii=False))
     print(f"REPORT: {args.output}")
