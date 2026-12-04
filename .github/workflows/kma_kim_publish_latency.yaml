@@ -19,7 +19,7 @@ on:
           - "5"
           - "10"
       max_wait_minutes:
-        description: "다음 발표 주기 직전까지 관측(분)"
+        description: "발표 후 관측시간(분), 실행은 발표 15분 전부터 5분 후까지"
         required: true
         default: "330"
         type: choice
@@ -50,6 +50,7 @@ jobs:
           import re
           import sys
           import time
+          from concurrent.futures import ThreadPoolExecutor, as_completed
           from datetime import datetime, timedelta, timezone
 
           import requests
@@ -97,8 +98,8 @@ jobs:
           print("Read-only: no production files, weights, or training data are modified.")
 
           seconds_from_cycle = (now - cycle_time).total_seconds()
-          if seconds_from_cycle < -21600:
-              print("ERROR: target cycle is more than 6 hours in the future.")
+          if seconds_from_cycle < -900:
+              print("ERROR: start no more than 15 minutes before the target cycle.")
               print("Target UTC:", cycle_time.isoformat())
               sys.exit(1)
           if seconds_from_cycle > 300:
@@ -130,8 +131,89 @@ jobs:
               return radius * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
           endpoint = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
-          session = requests.Session()
-          session.headers.update({"User-Agent": "JejuWeather-KIM-Publication-Latency/1.0"})
+          request_headers = {"User-Agent": "JejuWeather-KIM-Publication-Latency/1.0"}
+
+          def check_station(item):
+              key, (model, station) = item
+              params = {
+                  "group": model["name"],
+                  "data": "U",
+                  "vars": "T2",
+                  "hf1": "0",
+                  "hf2": model["hf2"],
+                  "hf_int": "1",
+                  "tmfc": tmfc,
+                  "lon": f'{station["lon"]:.5f}',
+                  "lat": f'{station["lat"]:.5f}',
+                  "authKey": auth_key,
+              }
+              request_started = time.monotonic()
+              try:
+                  response = requests.get(endpoint, params=params, timeout=(8, 20), headers=request_headers)
+                  request_elapsed = time.monotonic() - request_started
+                  if response.status_code != 200:
+                      return key, None, f'{model["name"]} {station["name"]}({station["stn"]}): HTTP_{response.status_code}, {request_elapsed:.2f}s'
+
+                  valid_rows = []
+                  malformed = 0
+                  invalid = 0
+                  for line in (response.text or "").splitlines():
+                      line = line.strip()
+                      if not line or line.startswith("#"):
+                          continue
+                      fields = line.split()
+                      if len(fields) < 6:
+                          malformed += 1
+                          continue
+                      try:
+                          row_cycle = fields[0]
+                          lon, lat, value = map(float, fields[3:6])
+                      except (ValueError, OverflowError):
+                          malformed += 1
+                          continue
+                      if (row_cycle == tmfc and math.isfinite(lon) and math.isfinite(lat)
+                              and math.isfinite(value) and lon != -999 and lat != -999
+                              and abs(value) < 1.0e19 and -180 <= lon <= 180 and -90 <= lat <= 90):
+                          dist = distance_km(station["lat"], station["lon"], lat, lon)
+                          if dist <= model["distance_limit_km"]:
+                              valid_rows.append((dist, value, lon, lat))
+                          else:
+                              invalid += 1
+                      else:
+                          invalid += 1
+
+                  if valid_rows:
+                      observed_at = datetime.now(timezone.utc)
+                      latency_seconds = (observed_at - cycle_time).total_seconds()
+                      result = {
+                          "observed_at": observed_at,
+                          "latency_seconds": latency_seconds,
+                          "rows": len(valid_rows),
+                          "distance_km": min(x[0] for x in valid_rows),
+                      }
+                      message = (
+                          f'{model["name"]} {station["name"]}({station["stn"]}): FIRST_VALID '
+                          f'rows={len(valid_rows)}, request={request_elapsed:.2f}s, '
+                          f'grid_distance={min(x[0] for x in valid_rows):.2f}km, '
+                          f'published_after={latency_seconds/60:.2f}min, '
+                          f'observed_at={observed_at.isoformat()}'
+                      )
+                      return key, result, message
+                  message = (
+                      f'{model["name"]} {station["name"]}({station["stn"]}): '
+                      f'HTTP_200_BUT_NO_VALID_MATCH rows=0 invalid={invalid} '
+                      f'malformed={malformed}, request={request_elapsed:.2f}s'
+                  )
+                  return key, None, message
+              except requests.exceptions.ConnectTimeout:
+                  elapsed = time.monotonic() - request_started
+                  return key, None, f'{model["name"]} {station["name"]}: CONNECT_TIMEOUT after {elapsed:.2f}s'
+              except requests.exceptions.ReadTimeout:
+                  elapsed = time.monotonic() - request_started
+                  return key, None, f'{model["name"]} {station["name"]}: READ_TIMEOUT after {elapsed:.2f}s'
+              except requests.exceptions.RequestException as exc:
+                  elapsed = time.monotonic() - request_started
+                  return key, None, f'{model["name"]} {station["name"]}: REQUEST_ERROR {type(exc).__name__} after {elapsed:.2f}s'
 
           pending = {(model["name"], station["stn"]): (model, station)
                      for model in models for station in stations}
@@ -143,87 +225,14 @@ jobs:
               poll_number += 1
               round_started = datetime.now(timezone.utc)
               print(f"\n=== POLL {poll_number} at {round_started.isoformat()} | pending={len(pending)} ===")
-              for key, (model, station) in list(pending.items()):
-                  params = {
-                      "group": model["name"],
-                      "data": "U",
-                      "vars": "T2",
-                      "hf1": "0",
-                      "hf2": model["hf2"],
-                      "hf_int": "1",
-                      "tmfc": tmfc,
-                      "lon": f'{station["lon"]:.5f}',
-                      "lat": f'{station["lat"]:.5f}',
-                      "authKey": auth_key,
-                  }
-                  request_started = time.monotonic()
-                  try:
-                      response = session.get(endpoint, params=params, timeout=(8, 20))
-                      request_elapsed = time.monotonic() - request_started
-                      if response.status_code != 200:
-                          print(f'{model["name"]} {station["name"]}({station["stn"]}): HTTP_{response.status_code}, {request_elapsed:.2f}s')
-                          continue
-
-                      valid_rows = []
-                      malformed = 0
-                      invalid = 0
-                      for line in (response.text or "").splitlines():
-                          line = line.strip()
-                          if not line or line.startswith("#"):
-                              continue
-                          fields = line.split()
-                          if len(fields) < 6:
-                              malformed += 1
-                              continue
-                          try:
-                              row_cycle = fields[0]
-                              lon, lat, value = map(float, fields[3:6])
-                          except (ValueError, OverflowError):
-                              malformed += 1
-                              continue
-                          if (row_cycle == tmfc and math.isfinite(lon) and math.isfinite(lat)
-                                  and math.isfinite(value) and lon != -999 and lat != -999
-                                  and abs(value) < 1.0e19 and -180 <= lon <= 180 and -90 <= lat <= 90):
-                              dist = distance_km(station["lat"], station["lon"], lat, lon)
-                              if dist <= model["distance_limit_km"]:
-                                  valid_rows.append((dist, value, lon, lat))
-                              else:
-                                  invalid += 1
-                          else:
-                              invalid += 1
-
-                      if valid_rows:
-                          observed_at = datetime.now(timezone.utc)
-                          latency_seconds = (observed_at - cycle_time).total_seconds()
-                          first_valid[key] = {
-                              "observed_at": observed_at,
-                              "latency_seconds": latency_seconds,
-                              "rows": len(valid_rows),
-                              "distance_km": min(x[0] for x in valid_rows),
-                          }
+              with ThreadPoolExecutor(max_workers=8) as executor:
+                  futures = [executor.submit(check_station, item) for item in list(pending.items())]
+                  for future in as_completed(futures):
+                      key, result, message = future.result()
+                      print(message)
+                      if result:
+                          first_valid[key] = result
                           pending.pop(key, None)
-                          print(
-                              f'{model["name"]} {station["name"]}({station["stn"]}): FIRST_VALID '
-                              f'rows={len(valid_rows)}, request={request_elapsed:.2f}s, '
-                              f'grid_distance={min(x[0] for x in valid_rows):.2f}km, '
-                              f'published_after={latency_seconds/60:.2f}min, '
-                              f'observed_at={observed_at.isoformat()}'
-                          )
-                      else:
-                          print(
-                              f'{model["name"]} {station["name"]}({station["stn"]}): '
-                              f'HTTP_200_BUT_NO_VALID_MATCH rows=0 invalid={invalid} '
-                              f'malformed={malformed}, request={request_elapsed:.2f}s'
-                          )
-                  except requests.exceptions.ConnectTimeout:
-                      elapsed = time.monotonic() - request_started
-                      print(f'{model["name"]} {station["name"]}: CONNECT_TIMEOUT after {elapsed:.2f}s')
-                  except requests.exceptions.ReadTimeout:
-                      elapsed = time.monotonic() - request_started
-                      print(f'{model["name"]} {station["name"]}: READ_TIMEOUT after {elapsed:.2f}s')
-                  except requests.exceptions.RequestException as exc:
-                      elapsed = time.monotonic() - request_started
-                      print(f'{model["name"]} {station["name"]}: REQUEST_ERROR {type(exc).__name__} after {elapsed:.2f}s')
 
               if not pending:
                   break
