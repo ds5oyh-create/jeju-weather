@@ -36,6 +36,13 @@ jobs:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
 
+      - name: Discover recent observed ASOS rain events
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+        run: |
+          python -m py_compile scripts/kma_asos_rain_event_scan.py
+          python scripts/kma_asos_rain_event_scan.py --lookback-days 45 --chunk-days 3 --output kim_precip_reports/asos_rain_events.json
+
       - name: Resolve issue cycles
         id: cycles
         env:
