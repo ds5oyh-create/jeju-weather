@@ -58,9 +58,9 @@ jobs:
               report = json.loads(Path("kim_precip_reports/asos_rain_events.json").read_text(encoding="utf-8"))
               ranked = report.get("candidate_issue_cycles_ranked", [])
               # Prefer cycles selected from real positive ASOS rainfall, not merely the latest dry cycles.
-              cycles = [item["cycle_utc"] for item in ranked if item.get("rain_records", 0) > 0][:3]
+              cycles = [item["cycle_utc"] for item in ranked if int(item.get("rain_records", 0)) > 0][:3]
               if not cycles:
-                  raise SystemExit("No positive ASOS rain-event candidate cycles were found; refusing to fall back to dry latest cycles.")
+                  raise SystemExit("No positive ASOS rain-event candidate cycles were found. Report keys: " + ",".join(report.keys()))
               print("Selected historical ASOS rain-event cycles: " + ",".join(cycles))
           else:
               cycles = [item.strip() for item in raw.split(",") if item.strip()]
