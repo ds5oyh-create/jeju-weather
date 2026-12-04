@@ -1,0 +1,48 @@
+name: Jeju Snowfall Model Coverage Diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostic/jeju-snowfall-coverage
+    paths:
+      - "scripts/snowfall_model_coverage_probe.py"
+      - ".github/workflows/snowfall_model_coverage.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jeju-snowfall-coverage-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  probe-snow-fields:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install diagnostic dependencies
+        run: pip install requests pypdf
+
+      - name: Probe snow variables across all forecast models (read-only)
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          PYTHONUNBUFFERED: "1"
+        run: python -u scripts/snowfall_model_coverage_probe.py
+
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeju-snowfall-model-coverage
+          path: snowfall_diagnostic_report.json
+          if-no-files-found: warn
+          retention-days: 30
