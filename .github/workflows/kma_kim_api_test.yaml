@@ -47,7 +47,7 @@ jobs:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           REQUESTED_TMFC: ${{ inputs.tmfc }}
           REQUESTED_CYCLE_DATE: ${{ inputs.cycle_date }}
-          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'rain_only') || 'failed_only' }}
+          REQUEST_SCOPE: ${{ inputs.scope || (github.event_name == 'pull_request' && 'full') || 'failed_only' }}
         run: |
           python - <<'PY'
           try:
