@@ -114,7 +114,8 @@ def fetch_asos_hourly_rain(session, key, station_id, cycle_utc):
         if stamp.minute != 0 or not math.isfinite(rn) or rn < 0 or rn >= 1.0e19:
             continue
         observations[stamp.strftime("%Y%m%d%H")] = {"rn_mm": rn}
-    return observations, {"records": len(observations), "malformed": malformed, "malformed_samples": malformed_samples,\n                          "response_line_count": len(response_lines), "response_preview": (response.text or "")[:1200],
+    return observations, {"records": len(observations), "malformed": malformed, "malformed_samples": malformed_samples,
+                          "response_line_count": len(response_lines), "response_preview": (response.text or "")[:1200],
                           "tm1_kst": start_kst, "tm2_kst": end_kst}
 
 def compare_with_asos(rows, observations, cycle_utc):
