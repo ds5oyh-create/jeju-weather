@@ -101,6 +101,7 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
     observations = {}
     malformed = 0
     skipped = 0
+    ir_counts = {"ir_1_auto": 0, "ir_3_ambiguous": 0, "ir_4_manual": 0, "other_ir": 0}
     raw_samples = []
     for line in response_lines:
         line = line.strip()
@@ -128,18 +129,31 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
         if interval_hours == 3 and stamp.hour % 3 != 0:
             skipped += 1
             continue
-        if ir == 3:
-            rain_mm = 0.0
-        elif ir in (1, 2) and math.isfinite(rn) and 0 <= rn < 1.0e19:
-            rain_mm = rn
-        else:
+        if ir == 1:
+            ir_counts["ir_1_auto"] += 1
+        elif ir == 4:
+            ir_counts["ir_4_manual"] += 1
+        elif ir == 3:
+            # KMA defines IR=3 as "no precipitation OR missing".
+            # It is ambiguous and must never be converted to a zero-rain observation.
+            ir_counts["ir_3_ambiguous"] += 1
             skipped += 1
             continue
+        else:
+            ir_counts["other_ir"] += 1
+            skipped += 1
+            continue
+        if not (math.isfinite(rn) and 0 <= rn < 1.0e19):
+            skipped += 1
+            continue
+        rain_mm = rn
         observations[stamp.strftime("%Y%m%d%H")] = {
             "rn_mm": round(rain_mm, 3), "interval_hours": interval_hours, "ir": ir,
         }
     return observations, {
         "records": len(observations), "malformed": malformed, "skipped": skipped,
+        "ir_quality_counts": ir_counts,
+        "quality_rule": "accept IR=1 (automatic precipitation included) and IR=4 (manual precipitation included); exclude IR=3 because KMA documents it as no precipitation OR missing",
         "tm1_kst": start_kst, "tm2_kst": end_kst,
         "source_field": "ASOS RN with IR quality flag",
         "winter_interval_hours": 3, "other_season_interval_hours": 1,
