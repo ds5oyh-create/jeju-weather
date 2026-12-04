@@ -276,6 +276,7 @@ def main():
             asos_rows, asos_meta = asos_cache[cache_key]
             observation_comparison = compare_with_asos(rows, asos_rows, tmfc)
             observation_comparison["asos_fetch"] = asos_meta
+            print("  ASOS RN FETCH " + json.dumps({k: v for k, v in asos_meta.items() if k != "response_preview"}, ensure_ascii=False) + " PREVIEW=" + repr(asos_meta.get("response_preview", "")[:180]))
             nearest = min(row["grid_distance_km"] for row in rows)
             if nearest > model["distance_limit_km"]:
                 failures.append(f"{model_key}/{station['stn']}: grid distance {nearest:.2f} km exceeds limit")
