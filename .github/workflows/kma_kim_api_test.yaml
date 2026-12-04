@@ -24,6 +24,7 @@ on:
           - failed_only
           - rain_only
           - model_probe
+          - multi_variable_probe
           - compare
           - cycle_matrix
           - retry_failed
@@ -102,7 +103,7 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only", "model_probe"):
+          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only", "model_probe", "multi_variable_probe"):
               print("ERROR: scope must be failed_only, compare, cycle_matrix, retry_failed, or full.")
               sys.exit(1)
 
@@ -257,8 +258,8 @@ jobs:
                   response = None
                   if scope == "retry_failed":
                       max_attempts, request_timeout, retry_sleep = 4, (8, 35), 2.0
-                  elif scope == "model_probe":
-                      max_attempts, request_timeout, retry_sleep = 1, (8, 40), 0.0
+                  elif scope in ("model_probe", "multi_variable_probe"):
+                      max_attempts, request_timeout, retry_sleep = 1, (8, 35), 0.0
                   else:
                       # Bounded retry policy plus a small worker pool shortens wall time
                       # without flooding the KMA endpoint.
@@ -312,15 +313,15 @@ jobs:
                   print("    VALID:", first["raw"][:220])
                   return ok, {"valid": len(rows), "invalid": invalid, "distance_km": dist}
               except requests.exceptions.ConnectTimeout:
-                  print(f"  {model['name']} / {station['name']}: CONNECT_TIMEOUT (connection was not established within timeout)")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: CONNECT_TIMEOUT (connection was not established within timeout)")
               except requests.exceptions.ReadTimeout:
-                  print(f"  {model['name']} / {station['name']}: READ_TIMEOUT (connection established; response was not received within timeout)")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: READ_TIMEOUT (connection established; response was not received within timeout)")
               except requests.exceptions.Timeout:
-                  print(f"  {model['name']} / {station['name']}: TIMEOUT ({type(sys.exc_info()[1]).__name__})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: TIMEOUT ({type(sys.exc_info()[1]).__name__})")
               except requests.exceptions.ConnectionError as exc:
-                  print(f"  {model['name']} / {station['name']}: CONNECTION_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: CONNECTION_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               except requests.exceptions.RequestException as exc:
-                  print(f"  {model['name']} / {station['name']}: REQUEST_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
+                  print(f"  {model['name']} / {station['name']} / {variable['code']}: REQUEST_ERROR ({type(exc).__name__}: {str(exc)[:240]})")
               return False, None
 
           # Build explicit (model, station, variable, issue_time) jobs.
@@ -343,6 +344,16 @@ jobs:
                   for cycle in candidates:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
+          elif scope == "multi_variable_probe":
+              selected_jobs = []
+              # Same Jeju ASOS point and issue cycle across all three models.
+              # Test every configured surface variable, including precipitation,
+              # sequentially so each timeout is attributable to one model-variable pair.
+              station = next(st for st in stations if st["stn"] == 184)
+              for group in ("KIMR", "KIMG", "KIML"):
+                  model = next(m for m in models if m["group"] == group)
+                  for variable in model["variables"]:
+                      selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "model_probe":
               selected_jobs = []
               # Isolate model-side latency: one Jeju reference station, one request
@@ -386,9 +397,9 @@ jobs:
 
           total_requests = len(selected_jobs)
           results = [None] * total_requests
-          model_probe = scope == "model_probe"
-          max_workers = 1 if model_probe else 3
-          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; " + ("model_probe: attempts=1, connect/read timeout=8/40s." if model_probe else "per-request attempts=2; connect/read timeout=8/25s."))
+          isolated_probe = scope in ("model_probe", "multi_variable_probe")
+          max_workers = 1 if isolated_probe else 3
+          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; " + ("isolated probe: attempts=1, connect/read timeout=8/35s." if isolated_probe else "per-request attempts=2; connect/read timeout=8/25s."))
           with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="kim-api") as executor:
               future_to_job = {
                   executor.submit(test_one, model, variable, station, job_tmfc): (index, model, station, variable, job_tmfc)
@@ -431,6 +442,8 @@ jobs:
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "retry_failed":
               print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
+          elif scope == "multi_variable_probe":
+              print("\\nRESULT: PASS — sequential KIMR/KIMG/KIML multi-variable availability matrix returned valid, geographically matched values.")
           elif scope == "model_probe":
               print("\\nRESULT: PASS — sequential single-station KIMR/KIMG/KIML model responsiveness probe returned valid, geographically matched values.")
           elif scope == "rain_only":
