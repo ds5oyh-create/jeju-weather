@@ -101,7 +101,7 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
     observations = {}
     malformed = 0
     skipped = 0
-    ir_counts = {"ir_1_auto": 0, "ir_3_ambiguous": 0, "ir_4_manual": 0, "other_ir": 0}
+    ir_counts = {"ir_1_sec1_precip": 0, "ir_2_sec3_precip": 0, "ir_3_no_precip": 0, "ir_4_missing": 0, "other_ir": 0}
     raw_samples = []
     for line in response_lines:
         line = line.strip()
@@ -129,31 +129,31 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
         if interval_hours == 3 and stamp.hour % 3 != 0:
             skipped += 1
             continue
-        if ir == 1:
-            ir_counts["ir_1_auto"] += 1
-        elif ir == 4:
-            ir_counts["ir_4_manual"] += 1
+        if ir in (1, 2):
+            ir_counts[f"ir_{ir}_sec{'1' if ir == 1 else '3'}_precip"] += 1
+            if not (math.isfinite(rn) and 0 <= rn < 1.0e19):
+                skipped += 1
+                continue
+            rain_mm = rn
         elif ir == 3:
-            # KMA defines IR=3 as "no precipitation OR missing".
-            # It is ambiguous and must never be converted to a zero-rain observation.
-            ir_counts["ir_3_ambiguous"] += 1
+            # The live ASOS API response header explicitly defines IR=3 as no precipitation.
+            ir_counts["ir_3_no_precip"] += 1
+            rain_mm = 0.0
+        elif ir == 4:
+            ir_counts["ir_4_missing"] += 1
             skipped += 1
             continue
         else:
             ir_counts["other_ir"] += 1
             skipped += 1
             continue
-        if not (math.isfinite(rn) and 0 <= rn < 1.0e19):
-            skipped += 1
-            continue
-        rain_mm = rn
         observations[stamp.strftime("%Y%m%d%H")] = {
             "rn_mm": round(rain_mm, 3), "interval_hours": interval_hours, "ir": ir,
         }
     return observations, {
         "records": len(observations), "malformed": malformed, "skipped": skipped,
         "ir_quality_counts": ir_counts,
-        "quality_rule": "accept IR=1 (automatic precipitation included) and IR=4 (manual precipitation included); exclude IR=3 because KMA documents it as no precipitation OR missing",
+        "quality_rule": "accept IR=1 (precipitation in section 1) and IR=2 (precipitation in section 3); treat IR=3 as zero precipitation and exclude IR=4 as missing, following the live ASOS API response header",
         "tm1_kst": start_kst, "tm2_kst": end_kst,
         "source_field": "ASOS RN with IR quality flag",
         "winter_interval_hours": 3, "other_season_interval_hours": 1,
