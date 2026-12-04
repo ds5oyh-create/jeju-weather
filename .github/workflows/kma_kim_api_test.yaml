@@ -18,11 +18,12 @@ on:
       scope:
         description: "검증 범위"
         required: true
-        default: "rain_only"
+        default: "model_probe"
         type: choice
         options:
           - failed_only
           - rain_only
+          - model_probe
           - compare
           - cycle_matrix
           - retry_failed
@@ -101,7 +102,7 @@ jobs:
               {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
           ]
 
-          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only"):
+          if scope not in ("failed_only", "compare", "cycle_matrix", "retry_failed", "full", "rain_only", "model_probe"):
               print("ERROR: scope must be failed_only, compare, cycle_matrix, retry_failed, or full.")
               sys.exit(1)
 
@@ -256,6 +257,8 @@ jobs:
                   response = None
                   if scope == "retry_failed":
                       max_attempts, request_timeout, retry_sleep = 4, (8, 35), 2.0
+                  elif scope == "model_probe":
+                      max_attempts, request_timeout, retry_sleep = 1, (8, 40), 0.0
                   else:
                       # Bounded retry policy plus a small worker pool shortens wall time
                       # without flooding the KMA endpoint.
@@ -340,6 +343,15 @@ jobs:
                   for cycle in candidates:
                       for station in stations:
                           selected_jobs.append((model, station, variable, cycle))
+          elif scope == "model_probe":
+              # Isolate model-side latency: one Jeju reference station, one request
+              # at a time, no automatic retry. This is an API responsiveness probe,
+              # not a precipitation-skill or accumulation-semantics test.
+              station = next(st for st in stations if st["stn"] == 184)
+              for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
+                  model = next(m for m in models if m["group"] == group)
+                  variable = next(v for v in model["variables"] if v["code"] == code)
+                  selected_jobs.append((model, station, variable, candidates[0]))
           elif scope == "rain_only":
               selected_jobs = []
               for group, code in (("KIMR", "RAIN"), ("KIMG", "prec_acc"), ("KIML", "RAIN")):
@@ -373,8 +385,10 @@ jobs:
 
           total_requests = len(selected_jobs)
           results = [None] * total_requests
-          print(f"\\nExecuting {total_requests} requests with max_workers=3; per-request attempts=2; connect/read timeout=8/25s.")
-          with ThreadPoolExecutor(max_workers=3, thread_name_prefix="kim-api") as executor:
+          model_probe = scope == "model_probe"
+          max_workers = 1 if model_probe else 3
+          print(f"\\nExecuting {total_requests} requests with max_workers={max_workers}; " + ("model_probe: attempts=1, connect/read timeout=8/40s." if model_probe else "per-request attempts=2; connect/read timeout=8/25s."))
+          with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="kim-api") as executor:
               future_to_job = {
                   executor.submit(test_one, model, variable, station, job_tmfc): (index, model, station, variable, job_tmfc)
                   for index, (model, station, variable, job_tmfc) in enumerate(selected_jobs)
@@ -416,6 +430,8 @@ jobs:
               print("\\nRESULT: PASS — all 32 KIMR/KIML T2 requests across the four official UTC cycles returned valid, cycle-matched, geographically matched values.")
           elif scope == "retry_failed":
               print("\\nRESULT: PASS — all four previously failed requests returned valid, cycle-matched, geographically matched values.")
+          elif scope == "model_probe":
+              print("\\nRESULT: PASS — sequential single-station KIMR/KIMG/KIML model responsiveness probe returned valid, geographically matched values.")
           elif scope == "rain_only":
               print("\\nRESULT: PASS — KIMR RAIN, KIMG prec_acc, and KIML RAIN precipitation requests returned valid, geographically matched values at all four Jeju ASOS stations.")
           elif scope == "failed_only":
