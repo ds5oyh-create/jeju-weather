@@ -101,7 +101,7 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
     observations = {}
     malformed = 0
     skipped = 0
-    ir_counts = {"ir_1_automatic_precip": 0, "ir_3_zero_or_missing": 0, "ir_4_manual_precip": 0, "other_ir": 0}
+    ir_counts = {"ir_1_or_2_precipitation_record": 0, "ir_3_zero_or_missing": 0, "ir_4_missing": 0, "other_ir": 0}
     raw_samples = []
     for line in response_lines:
         line = line.strip()
@@ -129,15 +129,16 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
         if interval_hours == 3 and stamp.hour % 3 != 0:
             skipped += 1
             continue
-        if ir in (1, 4):
-            # KMA APIHub: IR=1 automatic precipitation, IR=4 manually entered precipitation.
-            ir_counts["ir_1_automatic_precip" if ir == 1 else "ir_4_manual_precip"] += 1
+        if ir in (1, 2):
+            # KMA APIHub header: IR=1 is included in Section 1; IR=2 in Section 3.
+            # Both indicate a precipitation record is present; do not infer manual/automatic origin.
+            ir_counts["ir_1_or_2_precipitation_record"] += 1
             if not (math.isfinite(rn) and 0 <= rn < 1.0e19):
                 skipped += 1
                 continue
             rain_mm = rn
         elif ir == 3:
-            # KMA defines IR=3 as no precipitation OR missing. Distinguish by RN:
+            # KMA defines IR=3 as no precipitation. A valid zero is dry; sentinel/negative is missing:
             # a valid zero is dry; sentinel/negative values are missing, not zero.
             ir_counts["ir_3_zero_or_missing"] += 1
             if not (math.isfinite(rn) and 0 <= rn < 1.0e19):
@@ -145,7 +146,10 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
                 continue
             rain_mm = rn
         else:
-            ir_counts["other_ir"] += 1
+            if ir == 4:
+                ir_counts["ir_4_missing"] += 1
+            else:
+                ir_counts["other_ir"] += 1
             skipped += 1
             continue
         observations[stamp.strftime("%Y%m%d%H")] = {
@@ -154,7 +158,7 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
     return observations, {
         "records": len(observations), "malformed": malformed, "skipped": skipped,
         "ir_quality_counts": ir_counts,
-        "quality_rule": "KMA APIHub IR codes: accept valid RN for IR=1 (automatic precipitation) and IR=4 (manual precipitation); for IR=3 (no precipitation or missing), accept only a valid nonnegative RN value (zero remains dry; negative/sentinel is missing); exclude other codes",
+        "quality_rule": "KMA APIHub header: accept valid RN for IR=1 (Section 1 precipitation record) and IR=2 (Section 3 precipitation record); for IR=3 (no precipitation), accept only a valid nonnegative RN value (zero remains dry; negative/sentinel is missing); exclude IR=4 (missing) and other codes",
         "tm1_kst": start_kst, "tm2_kst": end_kst,
         "source_field": "ASOS RN with IR quality flag",
         "winter_interval_hours": 3, "other_season_interval_hours": 1,
