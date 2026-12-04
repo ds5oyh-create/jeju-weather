@@ -247,9 +247,11 @@ jobs:
               try:
                   response = None
                   if scope == "cycle_matrix":
-                      max_attempts, request_timeout, retry_sleep = 2, (8, 22), 2.0
+                      # The KMA endpoint intermittently accepts connections but delays
+                      # the response body. Allow bounded retries without parallel load.
+                      max_attempts, request_timeout, retry_sleep = 3, (10, 35), 3.0
                   elif scope == "retry_failed":
-                      max_attempts, request_timeout, retry_sleep = 3, (8, 30), 2.0
+                      max_attempts, request_timeout, retry_sleep = 4, (10, 40), 3.0
                   else:
                       max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
                   for attempt in range(max_attempts):
@@ -339,10 +341,12 @@ jobs:
               t2l = next(v for v in kiml["variables"] if v["code"] == "T2")
               by_stn = {st["stn"]: st for st in stations}
               selected_jobs = [
+                  (kimr, by_stn[184], t2r, candidates[0]),  # 제주, 00 UTC
                   (kimr, by_stn[184], t2r, candidates[1]),  # 제주, 06 UTC
-                  (kiml, by_stn[188], t2l, candidates[0]),  # 성산, 00 UTC
+                  (kimr, by_stn[185], t2r, candidates[1]),  # 고산, 06 UTC
+                  (kimr, by_stn[188], t2r, candidates[1]),  # 성산, 06 UTC
+                  (kimr, by_stn[189], t2r, candidates[1]),  # 서귀포, 06 UTC
                   (kiml, by_stn[188], t2l, candidates[2]),  # 성산, 12 UTC
-                  (kiml, by_stn[189], t2l, candidates[2]),  # 서귀포, 12 UTC
               ]
           else:
               selected_jobs = [
