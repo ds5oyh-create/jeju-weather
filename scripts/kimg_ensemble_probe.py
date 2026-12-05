@@ -49,7 +49,7 @@ def parse_rows(body, cycle):
             continue
         if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
                 and lead >= 0 and math.isfinite(lon) and math.isfinite(lat)
-                and math.isfinite(value) and abs(value) < 1e19):
+                and math.isfinite(value) and 0.0 <= value < 1e19):
             rows.append({
                 "cycle": row_cycle, "lead": lead, "valid_time": valid_time,
                 "lon": lon, "lat": lat, "value": value,
