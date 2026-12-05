@@ -1,22 +1,11 @@
 {
   "recommended_level": 3,
-  "consecutive_full_fails": 0,
+  "consecutive_full_fails": 1,
   "consecutive_fast_ok": 0,
-  "last_run_at": "2026-12-06 00:43",
-  "last_status": "✅ 성공(L3)",
-  "last_action": "L3 정상 수집 (34.2s)",
+  "last_run_at": "2026-12-06 01:32",
+  "last_status": "❌ 전단계실패(ReadTimeout)",
+  "last_action": "서버 지연으로 L1~L3 실패 → 익일 L3 최소복구부터 시도",
   "events": [
-    {
-      "time": "2026-11-24 02:02",
-      "level": 3,
-      "run": "flx_Nx.20261123_00Z",
-      "files": 5,
-      "das_ms": 156,
-      "data_ms": 60012,
-      "result": "HTTP_504",
-      "detail": "flx_Nx.20261123_00Z L3 HTTP 504",
-      "action": "전 단계 실패"
-    },
     {
       "time": "2026-11-25 02:05",
       "level": 3,
@@ -335,6 +324,17 @@
       "result": "SUCCESS",
       "detail": "1/1격자 수신 (tlml,prectot)",
       "action": "L3 정상 수집 (34.2s)"
+    },
+    {
+      "time": "2026-12-06 01:32",
+      "level": 3,
+      "run": "flx_Nx.20261205_00Z",
+      "files": 5,
+      "das_ms": 532,
+      "data_ms": 60059,
+      "result": "ReadTimeout",
+      "detail": "flx_Nx.20261205_00Z L3 ReadTimeout(60s · 5파일)",
+      "action": "L3 최소복구도 시간초과"
     }
   ]
 }

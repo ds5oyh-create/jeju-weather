@@ -1,9 +1,9 @@
 {
   "version": "v9.16",
-  "completed_at": "2026-12-06 00:48",
+  "completed_at": "2026-12-06 01:37",
   "schedule": "매일 KST 06:42",
   "station_count": 41,
-  "total_sec": 989.5,
+  "total_sec": 1175.47,
   "overall": "warn",
   "steps": [
     {
@@ -20,38 +20,38 @@
       "level": "ok",
       "status": "✅ 정상",
       "detail": "41/41개소 적재 (전체 일괄 성공)",
-      "latency": "6.16s"
+      "latency": "6.07s"
     },
     {
       "step": "3. KIMG 글로벌 모델",
       "name": "KIMG 기온·강수·적설 4거점 캐시",
       "level": "ok",
       "status": "정상",
-      "detail": "4/4 거점 저장, cycle=2026120506, 실패 3건 (고산/snowl_acc:HTTP 504 / 유효행 0 / 성산/snowl_acc:ReadTimeout: HTTPSConnectionPool(host='apihub.kma.go.kr', port=443): Read timed out. (read timeout=",
-      "latency": "484.32s"
+      "detail": "4/4 거점 저장, cycle=2026120506, 실패 0건",
+      "latency": "300.86s"
     },
     {
       "step": "4. NASA 선행캐시",
       "name": "GEOS-FP 적응형 수집",
-      "level": "ok",
-      "status": "✅ 정상(L3 경량)",
-      "detail": "L3 flx_Nx.20261205_00Z (12/05 10시KST기준, 5파일×12h) · 1/1격자 · 34.60s (L3 정상 수집 (34.2s))",
-      "latency": "34.60s"
+      "level": "warn",
+      "status": "⚠️ 미수신(NASA 제외 운영)",
+      "detail": "미수신(flx_Nx.20261205_00Z L3 ReadTimeout(60s · 5파일))",
+      "latency": "60.59s"
     },
     {
       "step": "5. 기상청 실측",
       "name": "전일(20261205) ASOS+AWS",
       "level": "warn",
       "status": "⚠️ 일부동결",
-      "detail": "ASOS 0/4 · AWS 직접 25/37 · 보간동결 0 · 실패 12",
-      "latency": "247.61s"
+      "detail": "ASOS 1/4 · AWS 직접 26/37 · 보간동결 11 · 실패 0",
+      "latency": "228.85s"
     },
     {
       "step": "6. 스냅샷 아카이브",
       "name": "당일 예보 스냅샷 저장",
       "level": "ok",
       "status": "✅ 정상",
-      "detail": "당일 41/41개소 보관 (신규/병합 41개소)",
+      "detail": "당일 41/41개소 보관 (신규/병합 0개소)",
       "latency": "-"
     },
     {
@@ -59,15 +59,15 @@
       "name": "스냅샷+직접관측 채점",
       "level": "warn",
       "status": "⚠️ 일부동결",
-      "detail": "직접관측 25/41 · 당일갱신 25/41 (예외 0건)",
-      "latency": "16.12s"
+      "detail": "직접관측 27/41 · 당일갱신 31/41 (예외 0건)",
+      "latency": "16.00s"
     },
     {
       "step": "8. 임계값 보정",
       "name": "OOS 4단계 최적 임계값",
       "level": "ok",
       "status": "✅ OOS보정적용",
-      "detail": "제주통합 자동보정(스냅샷·OOS4) · 표본 14/7일 · 강수 518h · OOS F1 47.6% · 최근OOS 2026-12-06 00:48",
+      "detail": "제주통합 자동보정(스냅샷·OOS4) · 표본 14/7일 · 강수 557h · OOS F1 47.4% · 최근OOS 2026-12-06 01:37",
       "latency": "-"
     }
   ]
