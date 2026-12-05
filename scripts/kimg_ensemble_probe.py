@@ -18,14 +18,11 @@ STATIONS = [
     {"name": "성산", "stn": 188, "lat": 33.3868, "lon": 126.8802},
     {"name": "서귀포", "stn": 189, "lat": 33.2461, "lon": 126.5653},
 ]
+# KIMG ensemble activation requires only temperature and precipitation.
+# Wind is intentionally excluded; snow is probed separately because it is optional.
 VARIABLES = {
     "t2m": {"role": "temperature", "unit": "K"},
-    "u10m": {"role": "wind_u", "unit": "m/s"},
-    "v10m": {"role": "wind_v", "unit": "m/s"},
     "prec_acc": {"role": "precip_accumulation", "unit": "kg/m2"},
-    "snowd": {"role": "snow_depth", "unit": "m"},
-    "snowc_acc": {"role": "convective_snow_accumulation", "unit": "kg/m2"},
-    "snowl_acc": {"role": "large_scale_snow_accumulation", "unit": "kg/m2"},
 }
 
 
@@ -60,7 +57,7 @@ def parse_rows(body, cycle):
 
 def candidate_cycles():
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    latest = now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6) - timedelta(hours=6)
+    latest = now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6)
     return [(latest - timedelta(hours=6 * i)).strftime("%Y%m%d%H") for i in range(3)]
 
 
@@ -112,7 +109,7 @@ def main():
     if not key:
         raise SystemExit("KMA_AUTH_KEY secret is missing")
     cycles = candidate_cycles()
-    print(f"KIMG probe cycles (UTC): {cycles}", flush=True)
+    print(f"KIMG CORE-ONLY probe cycles (UTC): {cycles}", flush=True)
     report = {
         "schema_version": 1,
         "created_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
