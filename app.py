@@ -1121,16 +1121,16 @@ def _kim_regional_fetch_variable(model_key,station,variable,cycle):
  cfg=_KIM_REGIONAL_CONFIG[model_key]
  params={"group":cfg["group"],"data":"U","vars":variable,"hf1":"0","hf2":cfg["hf2"],"hf_int":cfg["hf_int"],"tmfc":cycle,"lon":f'{station["lon"]:.5f}',"lat":f'{station["lat"]:.5f}',"authKey":KMA_AUTH_KEY}
  last_error=""
- for attempt in range(2):
+ for attempt in range(3):
   try:
-   with requests.Session() as session:response=session.get(_KIMG_ENDPOINT,params=params,timeout=(8,45))
+   with requests.Session() as session:response=session.get(_KIMG_ENDPOINT,params=params,timeout=(8,55))
    body=response.text or "";rows=_kimg_parse_rows(body,cycle);limit=cfg["distance_limit_km"]
    rows=[r for r in rows if calc_distance_km(float(station["lat"]),float(station["lon"]),float(r["lat"]),float(r["lon"]))<=limit]
    if response.status_code==200 and rows:return rows,""
    last_error=f"HTTP {response.status_code} / 거리내 유효행 {len(rows)}"
    if re.search(r"variable\s+not\s+found|unknown\s+variable|invalid\s+variable",body,re.I):break
   except requests.RequestException as exc:last_error=f"{type(exc).__name__}: {str(exc)[:100]}"
-  if attempt==0:time.sleep(0.6)
+  if attempt<2:time.sleep(1.0*(attempt+1))
  return [],last_error or "유효 자료 없음"
 
 def _kim_regional_build_hourly(model_key,rows_by_var):
@@ -1158,15 +1158,19 @@ def prefetch_kim_regional_cache(model_key):
  if not KMA_AUTH_KEY:return 0.0,0,"KMA_AUTH_KEY 미설정"
  t0=time.time();cycle=_kimg_candidate_cycle();payload_stations={};failures=[]
  def collect(item):
-  _,station=item;rows_by_var={};errs=[]
-  for variable in _KIM_REGIONAL_CONFIG[model_key]["variables"].values():
-   rows,err=_kim_regional_fetch_variable(model_key,station,variable,cycle)
-   if rows:rows_by_var[variable]=rows
-   else:errs.append(f"{station['name']}/{variable}:{err}")
-  hourly=_kim_regional_build_hourly(model_key,rows_by_var)
-  if hourly is None:return station["name"],None,errs or [f"{station['name']}:유효자료 없음"]
-  item={"lat":station["lat"],"lon":station["lon"],"times":[x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],"data":{c:[None if pd.isna(v) else round(float(v),4) for v in hourly[c].tolist()] for c in hourly.columns},"variables":sorted(rows_by_var.keys())}
-  return station["name"],item,errs
+  _,station=item
+  try:
+   rows_by_var={};errs=[]
+   for variable in _KIM_REGIONAL_CONFIG[model_key]["variables"].values():
+    rows,err=_kim_regional_fetch_variable(model_key,station,variable,cycle)
+    if rows:rows_by_var[variable]=rows
+    else:errs.append(f"{station['name']}/{variable}:{err}")
+   hourly=_kim_regional_build_hourly(model_key,rows_by_var)
+   if hourly is None:return station["name"],None,errs or [f"{station['name']}:유효자료 없음"]
+   item={"lat":station["lat"],"lon":station["lon"],"times":[x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],"data":{c:[None if pd.isna(v) else round(float(v),4) for v in hourly[c].tolist()] for c in hourly.columns},"variables":sorted(rows_by_var.keys())}
+   return station["name"],item,errs
+  except Exception as exc:
+   return station["name"],None,[f"{station['name']}/예외:{type(exc).__name__}:{str(exc)[:100]}"]
  with ThreadPoolExecutor(max_workers=2) as pool:
   for name,item,errs in pool.map(collect,list(ASOS_HUBS.items())):
    if item:
