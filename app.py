@@ -3259,11 +3259,17 @@ def build_forecast_context(res, dynamic_ctx=""):
     top_str = ", ".join(f"{i}위 {MODELS.get(m,{}).get('name',m)}({w:.1f}%)" for i, (m, w) in enumerate(sorted_w[:3], 1))
     snow_df = df_fut.head(48)
     snow_valid = snow_df[snow_df["Snowfall_Prob"].notna()] if "Snowfall_Prob" in snow_df.columns else pd.DataFrame()
+    snow_depth_valid = snow_df["Snow_Depth_cm"].dropna() if "Snow_Depth_cm" in snow_df.columns else pd.Series(dtype=float)
+    snow_rate_valid = snow_df["Snowfall_mm_h"].dropna() if "Snowfall_mm_h" in snow_df.columns else pd.Series(dtype=float)
     if not snow_valid.empty:
         snow_peak_idx = snow_valid["Snowfall_Prob"].idxmax()
         snow_ctx = (f"[향후 48시간 눈 예측] KIMG 강설환산 최대 {snow_valid.loc[snow_peak_idx, 'Snowfall_Prob']:.0f}% "
-                    f"({snow_peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 {_fmt_num(snow_valid['Snow_Depth_cm'].max(), '.1f', 'cm')}, "
-                    f"최대 강설 수분량 {_fmt_num(snow_valid['Snowfall_mm_h'].max(), '.2f', 'mm/h')} (결정론적 모델 신호 환산)")
+                    f"({snow_peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
+                    f"최대 강설 수분량 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')} (결정론적 모델 신호 환산)")
+    elif not snow_depth_valid.empty or not snow_rate_valid.empty:
+        snow_ctx = (f"[향후 48시간 눈 예측] KIMG 적설깊이 최대 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
+                    f"강설 수분량 최대 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')}. "
+                    "기온 또는 강설 누적 자료가 부족해 강설환산 확률은 판단 불가")
     else:
         snow_ctx = "[향후 48시간 눈 예측] KIMG 적설·강설 자료 미수신으로 판단 불가"
 
@@ -3335,8 +3341,14 @@ def answer_weather_rule_based(question, res, dynamic_ctx=""):
 
     if "눈" in q:
         snow_valid = df_48[df_48["Snowfall_Prob"].notna()] if "Snowfall_Prob" in df_48.columns else pd.DataFrame()
+        depth_valid = df_48["Snow_Depth_cm"].dropna() if "Snow_Depth_cm" in df_48.columns else pd.Series(dtype=float)
+        rate_valid = df_48["Snowfall_mm_h"].dropna() if "Snowfall_mm_h" in df_48.columns else pd.Series(dtype=float)
         if snow_valid.empty:
-            return f"**{reg}** 향후 48시간 KIMG 적설·강설 자료가 수신되지 않아 눈 여부를 판단할 수 없습니다."
+            if depth_valid.empty and rate_valid.empty:
+                return f"**{reg}** 향후 48시간 KIMG 적설·강설 자료가 수신되지 않아 눈 여부를 판단할 수 없습니다."
+            return (f"**{reg}** 강설환산 확률은 기온 또는 강설 누적 자료 부족으로 판단할 수 없습니다. "
+                    f"다만 KIMG 예측 적설 깊이는 최대 **{_fmt_num(depth_valid.max() if not depth_valid.empty else np.nan, '.1f', 'cm')}**, "
+                    f"강설 수분량은 최대 **{_fmt_num(rate_valid.max() if not rate_valid.empty else np.nan, '.2f', 'mm/h')}**입니다.")
         peak_idx = snow_valid["Snowfall_Prob"].idxmax()
         peak_prob = float(snow_valid.loc[peak_idx, "Snowfall_Prob"])
         depth_max = _fmt_num(snow_valid["Snow_Depth_cm"].max(), ".1f", "cm")
