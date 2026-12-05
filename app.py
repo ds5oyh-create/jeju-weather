@@ -710,23 +710,43 @@ def save_forecast_snapshot(region_name, today_date, now_kst, df_mod, active_mode
     if region_name in snap_db:
         entry = snap_db[region_name]
         existing_models = entry.get("models", {})
-        if "nasa_geos_fp" in valid_models and "nasa_geos_fp" not in existing_models:
-            nasa_cols = [
-                "temperature_2m_nasa_geos_fp", "precipitation_nasa_geos_fp",
-                "precipitation_probability_nasa_geos_fp", "wind_speed_10m_nasa_geos_fp"
+        added_any = False
+        for mc in ("nasa_geos_fp", "kimg"):
+            if mc not in valid_models or mc in existing_models:
+                continue
+            cols = [
+                f"temperature_2m_{mc}", f"precipitation_{mc}",
+                f"precipitation_probability_{mc}", f"wind_speed_10m_{mc}"
             ]
-            if all(c in df_mod.columns for c in nasa_cols):
-                target_idx = pd.to_datetime(entry["times"])
-                df_n = df_mod[nasa_cols].reindex(target_idx)
-                if df_n["temperature_2m_nasa_geos_fp"].notna().sum() >= MIN_EVAL_HOURS:
-                    existing_models["nasa_geos_fp"] = {
-                        "t": _to_json_list(df_n[nasa_cols[0]]), "p": _to_json_list(df_n[nasa_cols[1]]),
-                        "pr": _to_json_list(df_n[nasa_cols[2]]), "w": _to_json_list(df_n[nasa_cols[3]]),
-                        "ps": ps_map.get("nasa_geos_fp", "강수환산")
-                    }
-                    entry["models"] = existing_models
-                    _save_json_atomic(snap_path, snap_db, compact=True)
-                    return True
+            if not all(c in df_mod.columns for c in cols):
+                continue
+            target_idx = pd.to_datetime(entry["times"])
+            df_m = df_mod[cols].reindex(target_idx)
+            if mc == "nasa_geos_fp":
+                enough = df_m[cols[0]].notna().sum() >= MIN_EVAL_HOURS
+            else:
+                snow_cols = [f"snow_depth_cm_{mc}", f"snowfall_mm_h_{mc}", f"snowfall_probability_{mc}"]
+                enough = any(df_m[c].notna().sum() >= MIN_EVAL_HOURS for c in cols[:3])
+                for c in snow_cols:
+                    if c in df_mod.columns:
+                        enough = enough or df_mod[c].reindex(target_idx).notna().sum() >= MIN_EVAL_HOURS
+            if not enough:
+                continue
+            model_data = {
+                "t": _to_json_list(df_m[cols[0]]), "p": _to_json_list(df_m[cols[1]]),
+                "pr": _to_json_list(df_m[cols[2]]), "w": _to_json_list(df_m[cols[3]]),
+                "ps": ps_map.get(mc, "강수환산")
+            }
+            if mc == "kimg":
+                for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                    if extra_col in df_mod.columns:
+                        model_data[extra_key] = _to_json_list(df_mod[extra_col].reindex(target_idx))
+            existing_models[mc] = model_data
+            added_any = True
+        if added_any:
+            entry["models"] = existing_models
+            _save_json_atomic(snap_path, snap_db, compact=True)
+            return True
         return False
 
     start_ts = pd.Timestamp(today_date)
