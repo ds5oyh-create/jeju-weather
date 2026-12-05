@@ -255,6 +255,9 @@ jobs:
                       max_attempts, request_timeout, retry_sleep = 3, (10, 35), 3.0
                   elif scope == "retry_failed":
                       max_attempts, request_timeout, retry_sleep = 4, (10, 40), 3.0
+                  elif model["group"] == "KIMR":
+                      # KIMR has a known slow-response hotspot; allow a longer bounded read timeout.
+                      max_attempts, request_timeout, retry_sleep = 3, (10, 55), 2.0
                   else:
                       max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
                   for attempt in range(max_attempts):
