@@ -876,6 +876,26 @@ def _parse_open_meteo_hourly(res_json, req_models, now_kst):
 # ==========================================
 # [2-A. KIMG 글로벌 모델 배치 수집·캐시 (기온·강수 핵심 / 적설 선택)]
 # ==========================================
+def _estimate_snowfall_probability(rate_mm_h, temp_c):
+    """결정론적 강설 수분량과 기온으로 만든 설명용 환산치(공식 확률 아님)."""
+    try:
+        rate = float(rate_mm_h)
+        temp = float(temp_c)
+    except (TypeError, ValueError):
+        return np.nan
+    if not np.isfinite(rate) or not np.isfinite(temp):
+        return np.nan
+    if temp > 2.0 or rate < 0.03:
+        return 0.0
+    if rate >= 1.0:
+        return 95.0
+    if rate >= 0.3:
+        return 85.0
+    if rate >= 0.1:
+        return 65.0
+    return 40.0
+
+
 _KIMG_ENDPOINT = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
 _KIMG_VARIABLES = ("t2m", "prec_acc", "snowd", "snowc_acc", "snowl_acc")
 _KIMG_CACHE_MEM = None
@@ -2530,7 +2550,14 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
         ens_t.append(et); ens_p.append(ep); ens_r.append(er); ens_w.append(ew)
         ens_sd.append(sd_sum / sd_wsum if sd_wsum > 0 else np.nan)
         ens_sf.append(sf_sum / sf_wsum if sf_wsum > 0 else np.nan)
-        ens_sp.append(sp_sum / sp_wsum if sp_wsum > 0 else np.nan)
+        if sp_wsum > 0:
+            snow_prob_value = sp_sum / sp_wsum
+        elif sf_wsum > 0 and pd.notnull(et):
+            # KIMG 기온이 비어 있으면 다른 모델의 앙상블 기온으로 강설량 신호를 보조 환산한다.
+            snow_prob_value = _estimate_snowfall_probability(sf_sum / sf_wsum, et)
+        else:
+            snow_prob_value = np.nan
+        ens_sp.append(snow_prob_value)
         rain_yes_list.append(rain_yes); rain_tot_list.append(rain_tot)
         yes_w_ratio_list.append(yr_w)
         consensus_list.append(max(yr_w, 1.0 - yr_w) * 100.0 if pd.notnull(yr_w) else np.nan)
@@ -3296,7 +3323,7 @@ def build_forecast_context(res, dynamic_ctx=""):
         snow_peak_idx = snow_valid["Snowfall_Prob"].idxmax()
         snow_ctx = (f"[향후 48시간 눈 예측] KIMG 강설환산 최대 {snow_valid.loc[snow_peak_idx, 'Snowfall_Prob']:.0f}% "
                     f"({snow_peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
-                    f"최대 강설 수분량 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')} (결정론적 모델 신호 환산)")
+                    f"최대 강설 수분량 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')} (KIMG 강설량·기온 신호 환산; 기온 결측 시 앙상블 기온 보조)")
     elif not snow_depth_valid.empty or not snow_rate_valid.empty:
         snow_ctx = (f"[향후 48시간 눈 예측] KIMG 적설깊이 최대 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
                     f"강설 수분량 최대 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')}. "
@@ -3388,7 +3415,7 @@ def answer_weather_rule_based(question, res, dynamic_ctx=""):
         if event_rows.empty:
             return f"**{reg}** 향후 48시간 KIMG 강설 신호는 관측된 예보 구간에서 없습니다(자료 수신 구간 {len(snow_valid)}/48시간, 예측 적설 깊이 최대 {depth_max}). 강설환산 확률은 결정론적 KIMG 신호 기반이며 별도 확률 앙상블 값은 아닙니다."
         event_txt = ", ".join(f"{idx.strftime('%m/%d %H시')}({r['Snowfall_Prob']:.0f}%)" for idx, r in event_rows.head(6).iterrows())
-        return f"**{reg}** 향후 48시간 KIMG 강설환산 신호 시간대: {event_txt}. 최대 강설환산 확률 **{peak_prob:.0f}%**({peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 **{depth_max}**, 강설 수분량 최대 **{snow_rate_max}**입니다. 이는 결정론적 KIMG 강설량·기온 신호를 환산한 값이며 다중모델 확률 앙상블과는 구분해야 합니다."
+        return f"**{reg}** 향후 48시간 KIMG 강설환산 신호 시간대: {event_txt}. 최대 강설환산 확률 **{peak_prob:.0f}%**({peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 **{depth_max}**, 강설 수분량 최대 **{snow_rate_max}**입니다. 이는 KIMG 강설량과 기온(미수신 시 다른 모델의 앙상블 기온)을 환산한 설명용 지표이며, 보정된 다중모델 확률 앙상블과는 구분해야 합니다."
 
     if any(k in q for k in ["비", "강수", "우산", "소나기"]):
         valid_mask = df_48["Action_Tag"].isin(ACTION_STAGE_ORDER)
@@ -3891,6 +3918,7 @@ def run_self_tests():
     snow_only_rows = {k: v for k, v in snow_rows.items() if k != "t2m"}
     snow_only_df_test = _kimg_build_hourly({}, snow_only_rows)
     _check("KIMG 기온 결측이어도 적설깊이·강설량은 독립 표시", snow_only_df_test is not None and snow_only_df_test["temperature_2m_kimg"].isna().all() and abs(snow_only_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_only_df_test["snowfall_mm_h_kimg"].notna().sum() >= 12 and snow_only_df_test["snowfall_probability_kimg"].isna().all())
+    _check("KIMG 기온 결측 시 앙상블 기온으로 강설환산 확률 보조", _estimate_snowfall_probability(0.2, -1.0) == 65.0 and _estimate_snowfall_probability(0.2, 4.0) == 0.0 and pd.isna(_estimate_snowfall_probability(np.nan, -1.0)))
     dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
         df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
     )
@@ -4434,7 +4462,7 @@ with tab_forecast:
         if df_24h["Snowfall_Prob"].notna().any():
             snow_peak = float(df_24h["Snowfall_Prob"].max())
             snow_depth_peak = _fmt_num(df_24h["Snow_Depth_cm"].max(), ".1f", "cm")
-            st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (결정론적 KIMG 강설 신호 기반)")
+            st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (KIMG 강설량·기온 환산; 기온 결측 시 앙상블 기온 보조)")
 
         st.markdown(f"#### 📊 1. [{selected_region}] 12대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
         score_rows = []
