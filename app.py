@@ -2741,7 +2741,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             "prob_source_map": {}, "loaded_om_cnt": 0, "metrics": {}, "cum_weights": {}, "prev_weights": {},
             "daily_weights": {}, "df_future_all": pd.DataFrame(), "run_error_count": run_error_count + 1,
             "snap_saved_now": False, "thresholds": get_active_thresholds(matched_key),
-            "nasa_loaded": False, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code,
+            "nasa_loaded": False, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code, "kimg_snow_available": kimg_snow_available,
             "nasa_note": nasa_note, "weight_updated_today": False, "direct_obs_used": False,
             "hourly_history": {}, "model_history": [], "timings": timings
         }
@@ -2979,7 +2979,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         "metrics": metrics, "cum_weights": cum_weights, "prev_weights": prev_weights, "daily_weights": daily_weights,
         "df_future_all": df_future_all, "run_error_count": run_error_count,
         "snap_saved_now": snap_saved_now, "thresholds": active_thresholds,
-        "nasa_loaded": nasa_loaded, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code,
+        "nasa_loaded": nasa_loaded, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code, "kimg_snow_available": kimg_snow_available,
         "nasa_note": nasa_note, "weight_updated_today": weight_updated_today,
         "direct_obs_used": direct_obs_used, "hourly_history": hourly_history_out,
         "model_history": model_history_out, "timings": timings
@@ -4323,7 +4323,7 @@ with tab_forecast:
             else:
                 active_count = len(result.get("active_models", {}))
                 nasa_mode = f"NASA L{result['nasa_level']}" if result.get("nasa_loaded") else "NASA 제외"
-                kimg_mode = "KIMG 포함" if "kimg" in result.get("active_models", {}) else "KIMG 캐시 미수신"
+                kimg_mode = ("KIMG 포함" if "kimg" in result.get("active_models", {}) else ("KIMG 눈자료 별도표시" if result.get("kimg_snow_available") else "KIMG 캐시 미수신"))
                 m_mode = f"{active_count}개 모델({nasa_mode} · {kimg_mode})"
             status_box.update(
                 label=f"✅ [{selected_region}] {m_mode} 완료! (총 {tm['total']:.2f}s — OM {tm['om']:.2f}s / NASA 0.00s / KMA 0.00s)",
@@ -4352,7 +4352,7 @@ with tab_forecast:
         else:
             active_count = len(res.get("active_models", {}))
             nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
-            kimg_badge = "KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else "KIMG 캐시 미수신"
+            kimg_badge = ("KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else ("KIMG 눈자료 별도표시" if res.get("kimg_snow_available") else "KIMG 캐시 미수신"))
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
                 f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge}) | ⏱️ 총 {tm['total']:.2f}s"
@@ -4391,7 +4391,7 @@ with tab_forecast:
             if mc == "nasa_geos_fp":
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h·L{res['nasa_level']})" if res.get("nasa_loaded") else f"{MODELS[mc]['name']} (자동제외)"
             elif mc == "kimg":
-                m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h·눈자료 포함)" if m_hrs > 0 else f"{MODELS[mc]['name']} (캐시 미수신)"
+                m_lbl = (f"{MODELS[mc]['name']} ({m_hrs}h·변수별 투입)" if m_hrs > 0 else (f"{MODELS[mc]['name']} (눈자료만 수신)" if res.get("kimg_snow_available") else f"{MODELS[mc]['name']} (캐시 미수신)"))
             else:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
