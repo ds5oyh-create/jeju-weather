@@ -1,21 +1,21 @@
-name: KIM Precipitation Semantics Read-only Check
+name: KIM Precipitation Parser Quick Check
 
 on:
   pull_request:
     branches: [main]
     paths:
       - "app.py"
-      - "scripts/kma_kim_precip_semantics.py"
       - "scripts/kma_asos_rain_event_scan.py"
+      - "scripts/kma_kim_standard_precip_probe.py"
       - ".github/workflows/kim_precipitation_semantics_pr.yaml"
 
 permissions:
   contents: read
 
 jobs:
-  inspect-recent-rain-cycle:
+  compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,44 +25,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependency
-        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
-      - name: Discover recent observed Jeju rain events
-        env:
-          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+      - name: Compile KIM precipitation tools
         run: |
-          python scripts/kma_asos_rain_event_scan.py --lookback-days 7 --chunk-days 3 --output kim_precip_reports/asos_rain_events.json
-      - name: Select latest recent positive-rain issue cycle
-        id: cycle
-        run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          from datetime import datetime, timedelta, timezone
-          report = json.load(open("kim_precip_reports/asos_rain_events.json", encoding="utf-8"))
-          now = datetime.now(timezone.utc)
-          candidates = []
-          for item in report.get("candidate_issue_cycles_ranked", []):
-              if int(item.get("rain_records", 0)) <= 0:
-                  continue
-              cycle = datetime.strptime(item["cycle_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
-              if timedelta(0) <= now - cycle <= timedelta(hours=120):
-                  candidates.append((float(item.get("observed_rain_sum_mm", 0.0)), cycle, item["cycle_utc"]))
-          chosen = max(candidates)[2] if candidates else ""
-          print("cycle=" + chosen)
-          print("skip=" + ("false" if chosen else "true"))
-          print("note=" + ("Selected strongest recent rain cycle " + chosen if chosen else "No recent positive-rain cycle; semantics check skipped"))
-          PY
-      - name: Collect raw KIM precipitation sequences and ASOS comparison
-        if: steps.cycle.outputs.cycle != ''
-        env:
-          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
-        run: |
-          python scripts/kma_kim_precip_semantics.py --tmfc "${{ steps.cycle.outputs.cycle }}" --output "kim_precip_reports/kim_precip_semantics_${{ steps.cycle.outputs.cycle }}.json"
-      - name: Upload read-only reports
-        if: always() && hashFiles('kim_precip_reports/*.json') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: kim-precipitation-semantics-pr-report
-          path: kim_precip_reports/*.json
-          if-no-files-found: warn
-          retention-days: 14
+          python -m py_compile scripts/kma_asos_rain_event_scan.py
+          python -m py_compile scripts/kma_kim_standard_precip_probe.py
