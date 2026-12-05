@@ -4213,13 +4213,12 @@ with tab_forecast:
         if EMERGENCY_BEST_MATCH_KEY in res.get("active_models", {}):
             st.warning("⚠️ 개별 글로벌 모델 응답 실패로 Open-Meteo 통합 비상 예보(`best_match`)를 표시 중입니다. (가중치 학습에는 미반영)")
         else:
-            if res.get("nasa_loaded"):
-                nasa_badge = f"🛰️ 11대 통합(NASA L{res['nasa_level']} 포함 · {res['nasa_note']})"
-            else:
-                nasa_badge = f"⚡ 10대 자동운영(NASA 제외: {res['nasa_note']})"
+            active_count = len(res.get("active_models", {}))
+            nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
+            kimg_badge = "KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else "KIMG 캐시 미수신"
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
-                f"{nasa_badge} | ⏱️ 총 {tm['total']:.2f}s"
+                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge}) | ⏱️ 총 {tm['total']:.2f}s"
             )
 
         r1_c1, r1_c2 = st.columns(2)
