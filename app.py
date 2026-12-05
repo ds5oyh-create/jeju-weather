@@ -915,6 +915,15 @@ def _kimg_valid_numeric(value):
     return bool(np.isfinite(value) and 0.0 <= value < 1.0e19)
 
 
+def _kimg_accumulation_rate(series):
+    """누적값의 실제 시간차로 시간당 변화량을 계산해 결측 행에서 과대계산하지 않는다."""
+    series = pd.to_numeric(series, errors="coerce").sort_index()
+    delta_hours = series.index.to_series().diff().dt.total_seconds() / 3600.0
+    rate = series.diff().clip(lower=0.0).div(delta_hours.where(delta_hours > 0)).shift(-1)
+    rate.index = series.index
+    return rate
+
+
 def _kimg_parse_rows(body, cycle):
     rows = []
     for line in (body or "").splitlines():
@@ -979,9 +988,8 @@ def _kimg_build_hourly(station, rows_by_var):
 
     if "prec_acc" in series_map:
         acc = series_map["prec_acc"].clip(lower=0.0)
-        rate = (acc.diff().clip(lower=0.0) / 3.0).shift(-1)
-        rate.index = acc.index
-        out["precipitation_kimg"] = rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=3)).clip(lower=0.0)
+        rate = _kimg_accumulation_rate(acc)
+        out["precipitation_kimg"] = rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=6)).clip(lower=0.0)
     else:
         out["precipitation_kimg"] = np.nan
     out["precipitation_probability_kimg"] = estimate_prob_from_rain(out["precipitation_kimg"])
@@ -994,9 +1002,8 @@ def _kimg_build_hourly(station, rows_by_var):
     snow_parts = [series_map[v].clip(lower=0.0) for v in ("snowc_acc", "snowl_acc") if v in series_map]
     if len(snow_parts) == 2:
         snow_acc = snow_parts[0].add(snow_parts[1], fill_value=np.nan)
-        snow_rate = (snow_acc.diff().clip(lower=0.0) / 3.0).shift(-1)
-        snow_rate.index = snow_acc.index
-        out["snowfall_mm_h_kimg"] = snow_rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=3)).clip(lower=0.0)
+        snow_rate = _kimg_accumulation_rate(snow_acc)
+        out["snowfall_mm_h_kimg"] = snow_rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=6)).clip(lower=0.0)
     else:
         out["snowfall_mm_h_kimg"] = np.nan
 
@@ -3918,6 +3925,8 @@ def run_self_tests():
     kimg_df_test = _kimg_build_hourly({}, kimg_rows)
     _check("KIMG UTC 시각의 KST 변환 및 적설 미수신 NaN 유지", kimg_df_test is not None and kimg_df_test.index[0] == pd.Timestamp("2026-12-01 09:00:00") and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
     _check("KIMG 음수 결측 sentinel 제외", not _kimg_valid_numeric(-999.0) and not _kimg_valid_numeric(-9999.0) and _kimg_valid_numeric(0.0) and _kimg_valid_numeric(273.15))
+    gap_series_test = pd.Series([0.0, 6.0], index=pd.to_datetime(["2026-12-01 00:00", "2026-12-01 06:00"]))
+    _check("KIMG 누적값 시간 간격 결측 시 시간당 변화량 보정", abs(_kimg_accumulation_rate(gap_series_test).iloc[0]-1.0)<1e-6)
     snow_rows = {
         "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 270.0} for i in range(17)],
         "snowd": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.2} for i in range(17)],
