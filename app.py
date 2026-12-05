@@ -2707,6 +2707,10 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         }.items():
             df_mod[col] = series
         kimg_snow_available = any(x.notna().any() for x in (kimg_sd, kimg_sf, kimg_sp))
+        if kimg_hours < 12:
+            # 핵심 기온·강수 자료가 12시간 미만이면 핵심 변수는 합산하지 않고 눈 필드만 별도 유지한다.
+            for col in ("temperature_2m_kimg", "precipitation_kimg", "precipitation_probability_kimg"):
+                df_mod[col] = np.nan
         if kimg_hours >= 12:
             active_models["kimg"] = MODELS["kimg"]["name"]
             model_max_hours["kimg"] = kimg_hours
