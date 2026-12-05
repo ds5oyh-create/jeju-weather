@@ -33,12 +33,17 @@ jobs:
       - name: 3. 필수 라이브러리 설치
         run: pip install requests pandas numpy
 
-      - name: 4. KIM API 30 기온 예보 수집 (별도 데이터셋 · 앙상블 미반영)
+      - name: 4. KIMG 통합 문법·회귀 자체검사
+        run: |
+          python -m py_compile app.py
+          python -u app.py --self-test
+
+      - name: 5. KIM API 30 기온 예보 수집 (별도 데이터셋 · 앙상블 미반영)
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
         run: PYTHONUNBUFFERED=1 python -u scripts/kma_kim_ingest.py
 
-      - name: 5. KIMG 포함 제주 앙상블·스냅샷·가중치·임계값·NASA 배치 갱신
+      - name: 6. KIMG 포함 제주 앙상블·스냅샷·가중치·임계값·NASA 배치 갱신
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           NASA_USER: ${{ secrets.NASA_USER }}
@@ -47,13 +52,13 @@ jobs:
           echo "KMA_AUTH_KEY length: ${#KMA_AUTH_KEY}"
           PYTHONUNBUFFERED=1 python -u app.py --auto-update
 
-      - name: 6. KIM 예보 vs ASOS 실측 정확도 검증 (읽기 전용)
+      - name: 7. KIM 예보 vs ASOS 실측 정확도 검증 (읽기 전용)
         if: always()
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
         run: PYTHONUNBUFFERED=1 python -u scripts/kma_kim_verify.py
 
-      - name: 7. 갱신된 장부·스냅샷·임계값·캐시·KIM 예보 안전 저장
+      - name: 8. 갱신된 장부·스냅샷·임계값·캐시·KIM 예보 안전 저장
         if: always()
         run: |
           if [ -d jeju_weather_data ]; then
