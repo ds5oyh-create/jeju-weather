@@ -1051,6 +1051,10 @@ def prefetch_kimg_jeju_cache(auth_key=None):
             hourly = None
         if hourly is None:
             continue
+        usable_cols = ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+        if not any(hourly[c].notna().sum() >= 12 for c in usable_cols):
+            failures.append(f"{st_name}/유효 예측변수 12시간 미만")
+            continue
         stations_payload[st_name] = {
             "lat": st["lat"], "lon": st["lon"],
             "times": [x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],
@@ -4072,6 +4076,9 @@ if "--kimg-cache-transform" in sys.argv:
             }
             hourly = _kimg_build_hourly(station, rows_by_var)
             if hourly is None:
+                continue
+            usable_cols = ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+            if not any(hourly[c].notna().sum() >= 12 for c in usable_cols):
                 continue
             cache_stations[st_name] = {
                 "lat": station["lat"], "lon": station["lon"],
