@@ -970,7 +970,8 @@ def prefetch_kimg_jeju_cache(auth_key=None):
     cycle = _kimg_candidate_cycle()
     session = requests.Session()
     stations_payload, failures = {}, []
-    for st_name, st in ASOS_HUBS.items():
+    for st_id, st in ASOS_HUBS.items():
+        st_name = st["name"]
         rows_by_var = {}
         for var in _KIMG_VARIABLES:
             rows, err = _kimg_fetch_variable(st, var, cycle, session)
@@ -1012,7 +1013,8 @@ def fetch_kimg_cache_for_station(stn_info):
     if age_h < -1.0 or age_h > 30.0:
         return pd.DataFrame(), f"KIMG 캐시 만료({age_h:.1f}h)"
     best_name, best_dist = None, 1e9
-    for name, hub in ASOS_HUBS.items():
+    for st_id, hub in ASOS_HUBS.items():
+        name = hub["name"]
         dist = calc_distance_km(float(stn_info["lat"]), float(stn_info["lon"]), hub["lat"], hub["lon"])
         if dist < best_dist:
             best_name, best_dist = name, dist
@@ -3770,6 +3772,18 @@ def run_self_tests():
     # 7) best_match 키의 공식 모델 격리 확인
     _check("Open-Meteo best_match 공식 모델 격리", EMERGENCY_BEST_MATCH_KEY not in MODELS)
 
+    # 7-A) KIMG 초기 편입은 2%이며 기존 모델 상대 가중치 비율을 유지한다.
+    seed_test = _seed_kimg_weight_map({"ecmwf_ifs025": 60.0, "gfs_seamless": 40.0}, MODELS.keys())
+    _check("KIMG 2% 최초 편입 및 기존 비율 보존", abs(sum(seed_test.values())-100.0)<1e-6 and seed_test["kimg"]==2.0 and abs(seed_test["ecmwf_ifs025"]/seed_test["gfs_seamless"]-1.5)<0.01, str(seed_test))
+
+    # 7-B) KIMG 적설 자료가 없으면 0으로 바꾸지 않고 NaN으로 유지한다.
+    kimg_rows = {
+        "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 273.15} for i in range(17)],
+        "prec_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": float(i*3)} for i in range(17)]
+    }
+    kimg_df_test = _kimg_build_hourly({}, kimg_rows)
+    _check("KIMG 적설 미수신은 0이 아닌 NaN", kimg_df_test is not None and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
+
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
         _ = _is_kma_down()
@@ -4224,8 +4238,12 @@ with tab_forecast:
             f"비 예측 최대 {int(pk24['Rain_Yes_Models'])}/{int(pk24['Rain_Total_Models'])}개 모델"
         )
         r2_c2.metric("🏆 강수 특화 1위 모델", top_m_name, f"가중치 {top_m_w:.1f}%")
+        if df_24h["Snowfall_Prob"].notna().any():
+            snow_peak = float(df_24h["Snowfall_Prob"].max())
+            snow_depth_peak = _fmt_num(df_24h["Snow_Depth_cm"].max(), ".1f", "cm")
+            st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (결정론적 KIMG 강설 신호 기반)")
 
-        st.markdown(f"#### 📊 1. [{selected_region}] 11대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
+        st.markdown(f"#### 📊 1. [{selected_region}] 12대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
         score_rows = []
         for rk, (mc, fw) in enumerate(sorted_w, 1):
             me = res["metrics"].get(mc, {})
@@ -4236,6 +4254,8 @@ with tab_forecast:
             p_src = me.get("prob_mode") if (is_scored and me.get("prob_mode") not in (None, "-")) else res["prob_source_map"].get(mc, "제외")
             if mc == "nasa_geos_fp":
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h·L{res['nasa_level']})" if res.get("nasa_loaded") else f"{MODELS[mc]['name']} (자동제외)"
+            elif mc == "kimg":
+                m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h·눈자료 포함)" if m_hrs > 0 else f"{MODELS[mc]['name']} (캐시 미수신)"
             else:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
@@ -4273,7 +4293,10 @@ with tab_forecast:
                 "비 예측 모델": f"{int(row['Rain_Yes_Models'])}/{int(row['Rain_Total_Models'])}개",
                 "예상 강수량(mm)": "-" if pd.isna(r_val) else (f"🌧️ {r_val:.1f} mm" if r_val >= 0.1 else "- (0.0 mm)"),
                 "맞춤 기온(℃)": f"{row['Ensemble_Temp']:.1f} ℃",
-                "예상 풍속(m/s)": "-" if pd.isna(w_val) else (f"💨 {w_val:.1f}" if w_val >= 8.0 else f"{w_val:.1f}")
+                "예상 풍속(m/s)": "-" if pd.isna(w_val) else (f"💨 {w_val:.1f}" if w_val >= 8.0 else f"{w_val:.1f}"),
+                "눈 확률(%)": _fmt_num(row.get("Snowfall_Prob"), ".0f", "%"),
+                "예측 적설 깊이(cm)": _fmt_num(row.get("Snow_Depth_cm"), ".1f", "cm"),
+                "강설 수분량(mm/h)": _fmt_num(row.get("Snowfall_mm_h"), ".2f", "mm/h")
             })
         st.dataframe(pd.DataFrame(rows_48h), width="stretch", hide_index=True, height=400)
 
