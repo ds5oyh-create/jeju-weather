@@ -916,12 +916,15 @@ def _kimg_build_hourly(station, rows_by_var):
         vals = pd.to_numeric([x["value"] for x in rows], errors="coerce")
         ser = pd.Series(vals, index=idx).sort_index()
         series_map[var] = ser[~ser.index.duplicated(keep="last")]
-    if "t2m" not in series_map or len(series_map["t2m"].dropna()) < 12:
+    if not series_map:
         return None
-    base_idx = series_map["t2m"].index
-    hourly_idx = pd.date_range(base_idx.min(), base_idx.max(), freq="1h")
+    all_times = [ts for ser in series_map.values() for ts in ser.index]
+    hourly_idx = pd.date_range(min(all_times), max(all_times), freq="1h")
     out = pd.DataFrame(index=hourly_idx)
-    out["temperature_2m_kimg"] = series_map["t2m"].reindex(hourly_idx).interpolate(method="time", limit=3, limit_direction="both") - 273.15
+    if "t2m" in series_map and len(series_map["t2m"].dropna()) >= 12:
+        out["temperature_2m_kimg"] = series_map["t2m"].reindex(hourly_idx).interpolate(method="time", limit=3, limit_direction="both") - 273.15
+    else:
+        out["temperature_2m_kimg"] = np.nan
 
     if "prec_acc" in series_map:
         acc = series_map["prec_acc"].clip(lower=0.0)
