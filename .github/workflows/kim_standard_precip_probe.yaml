@@ -1,0 +1,41 @@
+name: KIM Standardized Precipitation Probe (Read-only)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/kma_kim_standard_precip_probe.py"
+      - ".github/workflows/kim_standard_precip_probe.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-standardized-precipitation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
+      - name: Compile bounded probe
+        run: python -m py_compile scripts/kma_kim_standard_precip_probe.py
+      - name: Probe selected observed rain events via standardized NC
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+        run: PYTHONUNBUFFERED=1 python scripts/kma_kim_standard_precip_probe.py
+      - name: Upload raw response report
+        if: always() && hashFiles('kim_standard_precip_probe.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: kim-standardized-precipitation-raw-probe
+          path: kim_standard_precip_probe.json
+          retention-days: 14

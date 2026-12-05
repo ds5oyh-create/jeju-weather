@@ -53,14 +53,14 @@ def main():
                     stamp=datetime.strptime(f[0],"%Y%m%d%H%M").replace(tzinfo=kst)
                     rn=float(f[15]); ir=int(float(f[44]))
                 except (ValueError,IndexError,OverflowError): continue
-                if ir not in (1,2) or not math.isfinite(rn) or not 0.1<=rn<1.0e19: continue
+                if ir not in (1,4) or not math.isfinite(rn) or not 0.1<=rn<1.0e19: continue
                 valid=stamp.astimezone(timezone.utc)
                 target=valid-timedelta(hours=24)
                 cycle=target.replace(hour=(target.hour//6)*6,minute=0,second=0,microsecond=0)
                 found.append({"station":st["name"],"station_id":st["stn"],
                     "observed_time_kst":stamp.strftime("%Y%m%d%H%M"),
                     "valid_time_utc":valid.strftime("%Y%m%d%H"),"rn_mm":round(rn,3),"ir":ir,
-                    "interval_hours":3 if stamp.month in (11,12,1,2,3) else 1,
+                    "interval_hours":1,
                     "candidate_issue_cycle_utc":cycle.strftime("%Y%m%d%H"),
                     "candidate_lead_hour":int((valid-cycle).total_seconds()//3600)})
             time.sleep(0.12)

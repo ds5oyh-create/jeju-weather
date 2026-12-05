@@ -1,106 +1,51 @@
-name: KIM Precipitation Semantics Diagnostic (Read-only)
+name: KIM Legacy Precipitation Sequence Diagnostic (Manual Only)
 
 on:
   workflow_dispatch:
     inputs:
       tmfc:
-        description: "AUTO(최근 관측 강수 사례 상위 10개 발표주기) 또는 UTC 발표시각 YYYYMMDDHH 여러 개를 쉼표로 입력"
-        required: false
-        default: "AUTO"
+        description: "UTC issue cycle YYYYMMDDHH (single cycle only)"
+        required: true
         type: string
-  pull_request:
-    branches: [main]
-    paths:
-      - "scripts/kma_kim_precip_semantics.py"
-      - "scripts/kma_asos_rain_event_scan.py"
-      - ".github/workflows/kma_kim_precip_semantics.yaml"
 
 permissions:
   contents: read
 
 jobs:
-  inspect-precipitation-sequences:
+  legacy-diagnostic:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
-
-      - name: Discover recent observed ASOS rain events
+      - name: Validate issue cycle and compile
         env:
-          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
-        run: |
-          python -m py_compile scripts/kma_asos_rain_event_scan.py
-          python scripts/kma_asos_rain_event_scan.py --lookback-days 45 --chunk-days 3 --output kim_precip_reports/asos_rain_events.json
-
-      - name: Resolve issue cycles
-        id: cycles
-        env:
-          REQUESTED_TMFC: ${{ inputs.tmfc || 'AUTO' }}
-        run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
-          import os
-          from datetime import datetime, timedelta, timezone
-          raw = os.environ.get("REQUESTED_TMFC", "AUTO").strip()
-          if raw.upper() == "AUTO":
-              import json
-              from pathlib import Path
-              report = json.loads(Path("kim_precip_reports/asos_rain_events.json").read_text(encoding="utf-8"))
-              ranked = report.get("candidate_issue_cycles_ranked", [])
-              # Prefer cycles selected from real positive ASOS rainfall, not merely the latest dry cycles.
-              cycles = [item["cycle_utc"] for item in ranked if int(item.get("rain_records", 0)) > 0][:10]
-              if not cycles:
-                  raise SystemExit("No positive ASOS rain-event candidate cycles were found. Report keys: " + ",".join(report.keys()))
-              # Keep stdout reserved for GitHub Actions output-file commands.
-          else:
-              cycles = [item.strip() for item in raw.split(",") if item.strip()]
-          import re
-          if not cycles or any(not re.fullmatch(r"\d{10}", item) for item in cycles):
-              raise SystemExit("tmfc must be AUTO or comma-separated UTC YYYYMMDDHH values")
-          if len(set(cycles)) != len(cycles):
-              raise SystemExit("duplicate issue cycles are not allowed")
-          print("values=" + ",".join(cycles))
-          print("count=" + str(len(cycles)))
-          PY
-          echo "Issue cycles: $(grep '^values=' "$GITHUB_OUTPUT" | cut -d= -f2)"
-
-      - name: Collect raw KIM precipitation sequences for each cycle
-        env:
-          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
-          ISSUE_CYCLES: ${{ steps.cycles.outputs.values }}
+          TMFC: ${{ inputs.tmfc }}
         run: |
           python -m py_compile scripts/kma_kim_precip_semantics.py
-          mkdir -p kim_precip_reports
-          failed=0
-          IFS=',' read -ra cycles <<< "$ISSUE_CYCLES"
-          for cycle in "${cycles[@]}"; do
-            echo "::group::KIM precipitation cycle $cycle"
-            if python scripts/kma_kim_precip_semantics.py --tmfc "$cycle" --output "kim_precip_reports/kim_precip_semantics_${cycle}.json"; then
-              echo "CYCLE_RESULT $cycle PASS"
-            else
-              echo "CYCLE_RESULT $cycle FAIL"
-              failed=1
-            fi
-            echo "::endgroup::"
-          done
-          echo "MULTI_CYCLE_RESULT failed=$failed cycles=$ISSUE_CYCLES"
-          exit "$failed"
-
-      - name: Upload read-only diagnostic reports
+          python - <<'PY'
+          import os, re
+          value = os.environ["TMFC"].strip()
+          if not re.fullmatch(r"\d{10}", value):
+              raise SystemExit("tmfc must be one UTC YYYYMMDDHH cycle")
+          PY
+      - name: Legacy sequence diagnostic (manual only)
+        env:
+          KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
+          TMFC: ${{ inputs.tmfc }}
+        run: python scripts/kma_kim_precip_semantics.py --tmfc "$TMFC" --output "kim_precip_reports/legacy-report.json"
+      - name: Upload report
         if: always() && hashFiles('kim_precip_reports/*.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: kim-precipitation-semantics-reports
+          name: kim-legacy-precipitation-diagnostic
           path: kim_precip_reports/*.json
-          if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7

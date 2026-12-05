@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.15 기본 설정]
+# [0. 시크릿 로더 및 v9.16 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.15"
+APP_VERSION = "v9.16"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -48,7 +48,7 @@ MIN_EVAL_HOURS = 12
 DAILY_SCORE_FLOOR, DAILY_SCORE_CAP = 2.0, 25.0
 FINAL_WEIGHT_FLOOR, FINAL_WEIGHT_CAP = 2.0, 30.0
 WEIGHT_RULE_VERSION = "V8_SNAPSHOT_FAIR_90_5"  # 기존 가중치 장부 보존
-WEIGHT_SOURCE_VERSION = "v9.12_kimg_pilot_2pct_seed"
+WEIGHT_SOURCE_VERSION = "v9.16_kim_family_7pct_seed"
 AWS_CACHE_SCHEMA = "kma63_authoritative_v2"
 BATCH_SCHEDULE_LABEL = "매일 KST 06:42"
 BATCH_STALE_ALERT_HOURS = 26.0
@@ -130,6 +130,8 @@ NASA_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "nasa_latest_cache.json")
 NASA_DIAG_FILE = os.path.join(SAVE_DIR, "nasa_diagnostics_v9.json")
 BATCH_HEALTH_FILE = os.path.join(SAVE_DIR, "batch_health_report_v9.json")
 KIMG_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "kimg_latest_cache_v1.json")
+KIMR_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "kimr_latest_cache_v1.json")
+KIML_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "kiml_latest_cache_v1.json")
 
 # ==========================================
 # [0-A. Streamlit 캐시 리소스 영속 상태 (RLock · rerun 초기화 방지 · CLI 무의존)]
@@ -323,7 +325,9 @@ MODELS = {
     "cma_grapes_global":    {"name": "중국(CMA GRAPES)", "org": "CMA(중국)",      "res": "13km"},
     "meteofrance_seamless": {"name": "프랑스(ARPEGE)",   "org": "Météo-France",   "res": "25km"},
     "gem_seamless":         {"name": "캐나다(CMC GEM)",  "org": "CMC(캐나다)",    "res": "15km"},
-    "kimg":                 {"name": "한국(KIM 글로벌)", "org": "기상청",         "res": "12km"}
+    "kimr":                 {"name": "한국(KIM 지역)", "org": "기상청 KIMR", "res": "12km"},
+    "kimg":                 {"name": "한국(KIM 글로벌)", "org": "기상청 KIMG", "res": "12km"},
+    "kiml":                 {"name": "한국(KIM 국지)", "org": "기상청 KIML", "res": "5km"}
 }
 
 def _is_jeju_coords(lat, lon):
@@ -711,7 +715,7 @@ def save_forecast_snapshot(region_name, today_date, now_kst, df_mod, active_mode
         entry = snap_db[region_name]
         existing_models = entry.get("models", {})
         added_any = False
-        for mc in ("nasa_geos_fp", "kimg"):
+        for mc in ("nasa_geos_fp", "kimr", "kimg", "kiml"):
             if mc not in valid_models or mc in existing_models:
                 continue
             cols = [
@@ -1109,6 +1113,123 @@ def fetch_kimg_cache_for_station(stn_info):
     except Exception as exc:
         return pd.DataFrame(), f"KIMG 캐시 파싱 실패({str(exc)[:60]})"
 
+
+_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2","rain":"RAIN"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2","rain":"RAIN"}}}  # RAIN 원시 누적값을 시간별 차분으로 변환해 강수량·확률에 반영
+_KIM_REGIONAL_CACHE_FILES={"kimr":KIMR_LATEST_CACHE_FILE,"kiml":KIML_LATEST_CACHE_FILE}
+
+def _kim_regional_fetch_variable(model_key,station,variable,cycle):
+ cfg=_KIM_REGIONAL_CONFIG[model_key]
+ params={"group":cfg["group"],"data":"U","vars":variable,"hf1":"0","hf2":cfg["hf2"],"hf_int":cfg["hf_int"],"tmfc":cycle,"lon":f'{station["lon"]:.5f}',"lat":f'{station["lat"]:.5f}',"authKey":KMA_AUTH_KEY}
+ last_error=""
+ for attempt in range(3):
+  try:
+   with requests.Session() as session:response=session.get(_KIMG_ENDPOINT,params=params,timeout=(8,55))
+   body=response.text or "";rows=_kimg_parse_rows(body,cycle);limit=cfg["distance_limit_km"]
+   rows=[r for r in rows if calc_distance_km(float(station["lat"]),float(station["lon"]),float(r["lat"]),float(r["lon"]))<=limit]
+   if response.status_code==200 and rows:return rows,""
+   last_error=f"HTTP {response.status_code} / 거리내 유효행 {len(rows)}"
+   if re.search(r"variable\s+not\s+found|unknown\s+variable|invalid\s+variable",body,re.I):break
+  except requests.RequestException as exc:last_error=f"{type(exc).__name__}: {str(exc)[:100]}"
+  if attempt<2:time.sleep(1.0*(attempt+1))
+ return [],last_error or "유효 자료 없음"
+
+def _kim_regional_hourly_rain_from_accumulation(series):
+ """KIM RAIN 누적값을 시간별 강수량으로 변환한다. 누적 리셋은 새 구간의 현재값으로 처리."""
+ series=pd.to_numeric(series,errors="coerce").sort_index()
+ elapsed=series.index.to_series().diff().dt.total_seconds()/3600.0
+ delta=series.diff()
+ # KIMR/KIML RAIN은 mm 누적장. 증가분은 시간차로 나누고, 리셋(음의 차분)은 현재 누적값을 새 구간량으로 본다.
+ amount=delta.where(delta>=0.0,series)
+ valid=(elapsed>0.0)&(elapsed<=1.5)&series.notna()&series.shift(1).notna()
+ rate=(amount/elapsed.where(valid)).where(valid)
+ rate.index=series.index
+ return rate.clip(lower=0.0)
+
+def _kim_regional_build_hourly(model_key,rows_by_var):
+ series_map={}
+ for var,rows in rows_by_var.items():
+  if not rows:continue
+  idx=pd.to_datetime([x["valid_time"] for x in rows],format="%Y%m%d%H")+pd.Timedelta(hours=9)
+  ser=pd.Series(pd.to_numeric([x["value"] for x in rows],errors="coerce"),index=idx).sort_index()
+  series_map[var]=ser[~ser.index.duplicated(keep="last")]
+ if not series_map:return None
+ hourly_idx=pd.date_range(min(ts for ser in series_map.values() for ts in ser.index),max(ts for ser in series_map.values() for ts in ser.index),freq="1h")
+ out=pd.DataFrame(index=hourly_idx);temp=series_map.get("T2");rain=series_map.get("RAIN")
+ if temp is not None and len(temp.dropna())>=12:out[f"temperature_2m_{model_key}"]=temp.reindex(hourly_idx).interpolate(method="time",limit=3,limit_direction="both")-273.15
+ else:out[f"temperature_2m_{model_key}"]=np.nan
+ if rain is not None and len(rain.dropna())>=2:
+  hourly_rain=_kim_regional_hourly_rain_from_accumulation(rain)
+  out[f"precipitation_{model_key}"]=hourly_rain.reindex(hourly_idx).clip(lower=0.0)
+  out[f"precipitation_probability_{model_key}"]=estimate_prob_from_rain(out[f"precipitation_{model_key}"])
+ else:
+  out[f"precipitation_{model_key}"]=np.nan
+  out[f"precipitation_probability_{model_key}"]=np.nan
+ out[f"wind_speed_10m_{model_key}"]=np.nan
+ return out
+
+def prefetch_kim_regional_cache(model_key):
+ if model_key not in _KIM_REGIONAL_CONFIG:return 0.0,0,f"지원하지 않는 KIM 모델: {model_key}"
+ if not KMA_AUTH_KEY:return 0.0,0,"KMA_AUTH_KEY 미설정"
+ t0=time.time();cycle=_kimg_candidate_cycle();payload_stations={};failures=[]
+ def collect(item):
+  _,station=item
+  try:
+   rows_by_var={};errs=[]
+   for variable in _KIM_REGIONAL_CONFIG[model_key]["variables"].values():
+    rows,err=_kim_regional_fetch_variable(model_key,station,variable,cycle)
+    if rows:rows_by_var[variable]=rows
+    else:errs.append(f"{station['name']}/{variable}:{err}")
+   hourly=_kim_regional_build_hourly(model_key,rows_by_var)
+   if hourly is None:return station["name"],None,errs or [f"{station['name']}:유효자료 없음"]
+   item={"lat":station["lat"],"lon":station["lon"],"times":[x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],"data":{c:[None if pd.isna(v) else round(float(v),4) for v in hourly[c].tolist()] for c in hourly.columns},"variables":sorted(rows_by_var.keys())}
+   return station["name"],item,errs
+  except Exception as exc:
+   return station["name"],None,[f"{station['name']}/예외:{type(exc).__name__}:{str(exc)[:100]}"]
+ with ThreadPoolExecutor(max_workers=2) as pool:
+  for name,item,errs in pool.map(collect,list(ASOS_HUBS.items())):
+   if item:
+    usable=any(sum(v is not None for v in item["data"][c])>=12 for c in (f"temperature_2m_{model_key}",f"precipitation_{model_key}"))
+    if usable:payload_stations[name]=item
+    else:failures.append(f"{name}/유효예측 12시간 미만")
+   failures.extend(errs)
+ if not payload_stations:return time.time()-t0,0,f"{model_key.upper()} 유효자료 없음; 기존 캐시 보존"
+ payload={"schema_version":1,"model":model_key,"created_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),"cycle":cycle,"stations":payload_stations}
+ _save_json_atomic(_KIM_REGIONAL_CACHE_FILES[model_key],payload,compact=True)
+ note=f"{len(payload_stations)}/4 거점 저장, cycle={cycle}, 실패 {len(failures)}건"
+ if failures:note+=" ("+" / ".join(failures[:3])+")"
+ return time.time()-t0,len(payload_stations),note
+
+def _mask_unverified_kim_regional_precipitation(df,model_key):
+ out=df.copy()
+ for col in (f"precipitation_{model_key}",f"precipitation_probability_{model_key}"):
+  if col in out.columns:out[col]=np.nan
+ return out
+
+def fetch_kim_regional_cache_for_station(model_key,stn_info):
+ path=_KIM_REGIONAL_CACHE_FILES.get(model_key)
+ if not path:return pd.DataFrame(),f"지원하지 않는 KIM 모델: {model_key}"
+ cache=_load_json_safe(path,{})
+ try:created=datetime.fromisoformat(cache.get("created_at","").replace("Z","+00:00"));age_h=(datetime.now(timezone.utc)-created).total_seconds()/3600.0
+ except Exception:return pd.DataFrame(),f"{model_key.upper()} 캐시 시각 확인 불가"
+ if age_h < -1.0 or age_h>30.0:return pd.DataFrame(),f"{model_key.upper()} 캐시 만료({age_h:.1f}h)"
+ best_name,best_dist=None,1e9
+ for name,hub in ASOS_HUBS.items():
+  dist=calc_distance_km(float(stn_info["lat"]),float(stn_info["lon"]),hub["lat"],hub["lon"])
+  if dist<best_dist:best_name,best_dist=name,dist
+ if best_name is None or best_dist>25.0:return pd.DataFrame(),f"{model_key.upper()} 인접 거점 없음({best_dist:.1f}km)"
+ item=cache.get("stations",{}).get(best_name)
+ if not item:return pd.DataFrame(),f"{model_key.upper()} {best_name} 거점 캐시 없음"
+ try:
+  idx=pd.to_datetime(item["times"]);df=pd.DataFrame({c:pd.to_numeric(v,errors="coerce") for c,v in item.get("data",{}).items()},index=idx)
+  return df,f"{model_key.upper()} {best_name} 거점 매핑({best_dist:.1f}km,{age_h:.1f}h)"
+ except Exception as exc:return pd.DataFrame(),f"{model_key.upper()} 캐시 파싱 실패({str(exc)[:60]})"
+
+def prefetch_kim_regional_family():
+ results={}
+ for key in ("kimr","kiml"):
+  try:results[key]=prefetch_kim_regional_cache(key)
+  except Exception as exc:results[key]=(0.0,0,f"{key.upper()} 예외: {type(exc).__name__}: {str(exc)[:100]}")
+ return results
 
 def prefetch_open_meteo_batch(station_names, om_keys, past_days, now_kst, chunk_size=8, chunk_delay=1.0):
     t0 = time.time()
@@ -2472,25 +2593,30 @@ def evaluate_4way_fair(df_eval, candidate_models, df_obs, prob_source_map=None):
     return project_bounded_simplex(raw_daily, DAILY_SCORE_FLOOR, DAILY_SCORE_CAP, target_sum=100.0), metrics
 
 
-def _seed_kimg_weight_map(weights, all_model_keys=None, kimg_weight=2.0):
-    """기존 모델 상대 비율을 보존하면서 KIMG를 최초 2%로 편입한다."""
-    keys = list(all_model_keys or MODELS.keys())
-    others = [m for m in keys if m != "kimg"]
-    raw = {}
-    for m in others:
-        try:
-            raw[m] = max(0.0, float((weights or {}).get(m, 0.0)))
-        except Exception:
-            raw[m] = 0.0
-    total = sum(raw.values())
-    scaled = ({m: (100.0-kimg_weight)/max(1,len(others)) for m in others}
-              if total <= 1e-9 else {m: raw[m]*(100.0-kimg_weight)/total for m in others})
-    rounded = {m: round(v, 2) for m, v in scaled.items()}
-    if rounded:
-        top = max(rounded, key=rounded.get)
-        rounded[top] = round(rounded[top] + (100.0-kimg_weight)-sum(rounded.values()), 2)
-    rounded["kimg"] = round(float(kimg_weight), 2)
-    return rounded
+def _seed_kim_family_weight_map(weights,all_model_keys=None,kim_total_weight=7.0):
+ keys=list(all_model_keys or MODELS.keys());others=[m for m in keys if m not in ("kimr","kimg","kiml")]
+ raw={}
+ for m in others:
+  try:raw[m]=max(0.0,float((weights or {}).get(m,0.0)))
+  except Exception:raw[m]=0.0
+ total=sum(raw.values());budget=100.0-float(kim_total_weight)
+ scaled=({m:budget/max(1,len(others)) for m in others} if total<=1e-9 else {m:raw[m]*budget/total for m in others})
+ rounded={m:round(v,2) for m,v in scaled.items()}
+ if rounded:
+  top=max(rounded,key=rounded.get);rounded[top]=round(rounded[top]+budget-sum(rounded.values()),2)
+ rounded.update({"kimr":2.33,"kimg":2.34,"kiml":2.33})
+ return rounded
+
+def _seed_kimg_weight_map(weights,all_model_keys=None,kimg_weight=7.0):
+ return _seed_kim_family_weight_map(weights,all_model_keys,kim_total_weight=kimg_weight)
+
+def _migrate_kim_family_weight_map(weight_map):
+ if not isinstance(weight_map,dict):return weight_map,False
+ keys={"kimr","kimg","kiml"}
+ try:total=sum(float(weight_map.get(k,0.0) or 0.0) for k in keys)
+ except (TypeError,ValueError):total=-1.0
+ if keys.issubset(weight_map) and abs(total-7.0)<0.02:return weight_map,False
+ return _seed_kim_family_weight_map(weight_map,MODELS.keys(),7.0),True
 
 def update_weights_fair(prev_weights, daily_weights, all_model_keys, lr=LEARNING_RATE):
     eq_w = round(100.0 / max(1, len(all_model_keys)), 2)
@@ -2657,7 +2783,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.15 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
+# [6. v9.16 통합 파이프라인 (KIM 3종 앙상블 · 스냅샷전용 학습 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -2681,14 +2807,14 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         migrated = False
         for field in ("cumulative_weights", "prev_weights"):
             old_map = reg_seed.get(field)
-            if isinstance(old_map, dict) and "kimg" not in old_map:
-                reg_seed[field] = _seed_kimg_weight_map(old_map, MODELS.keys())
-                migrated = True
+            if isinstance(old_map, dict):
+                reg_seed[field], changed = _migrate_kim_family_weight_map(old_map)
+                migrated = migrated or changed
         if migrated:
-            reg_seed["weight_source_version"] = WEIGHT_SOURCE_VERSION
-            reg_seed["weight_origin_version"] = "legacy_relative_seed_kimg_2pct"
+            reg_seed["weight_source_version"] = "v9.16_kim_family_7pct_seed"
+            reg_seed["weight_origin_version"] = "legacy_relative_seed_kim_family_7pct"
     active_models, model_max_hours, prob_source_map = {}, {}, {}
-    om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
+    om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimr", "kimg", "kiml")]
     if progress_cb:
         progress_cb(20, "🌍 [1/4] Open-Meteo 10대 최신 예보 로드 중...")
 
@@ -2809,6 +2935,32 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         with _LOCK:
             SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": "⏸️ 캐시미수신", "max_hours": 0, "latency_s": 0.0, "note": kimg_note}
 
+    # KIMR·KIML은 KIMG와 독립된 캐시를 읽고, 변수별 결측은 NaN으로 보존한다.
+    for kim_key in ("kimr","kiml"):
+        df_kim,kim_note=fetch_kim_regional_cache_for_station(kim_key,stn_info)
+        if df_kim.empty:
+            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⏸️ 캐시미수신","max_hours":0,"latency_s":0.0,"note":kim_note}
+            continue
+        df_kr=df_kim.reindex(df_mod.index)
+        t_col,r_col=f"temperature_2m_{kim_key}",f"precipitation_{kim_key}"
+        p_col,w_col=f"precipitation_probability_{kim_key}",f"wind_speed_10m_{kim_key}"
+        for col in (t_col,r_col,p_col,w_col):
+            if col in df_kr.columns:df_mod[col]=pd.to_numeric(df_kr[col],errors="coerce")
+        future_idx=df_mod.index>=now_kst.replace(minute=0,second=0,microsecond=0)
+        th=int(pd.to_numeric(df_mod.get(t_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")[future_idx].notna().sum())
+        rh=int(pd.to_numeric(df_mod.get(r_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")[future_idx].notna().sum())
+        usable=max(th,rh)
+        if usable>=12:
+            active_models[kim_key]=MODELS[kim_key]["name"];model_max_hours[kim_key]=usable
+            ps=pd.to_numeric(df_mod.get(p_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")
+            ps=pd.to_numeric(df_mod.get(p_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")
+            prob_source_map[kim_key]="강수환산" if int(ps[future_idx].notna().sum())>=12 else "강수미수신(NaN)"
+            status="✅ 기온·시간별 강수 실제 투입" if th>=12 and rh>=12 else ("⚠️ 기온·강수 부분수신" if th>=12 or rh>=12 else "⚠️ 자료시간 부족")
+            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":status,"max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 시간별 강수 {rh}h · {kim_note}"}
+            if log_cb:log_cb(f"✔ [{kim_key.upper()}] 실제 앙상블 편입 (기온 {th}h / 시간별 강수 {rh}h / 강수확률 {'수신' if ps[future_idx].notna().sum()>=12 else '결측'})")
+        else:
+            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⚠️ 시간부족제외","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 {rh}h · {kim_note}"}
+
     if df_mod.empty or not active_models:
         timings = {"om": round(t_om_sec, 2), "nasa": round(nasa_sec, 2), "kma": 0.0, "total": round(time.time() - t_pipe_start, 2)}
         if progress_cb:
@@ -2858,7 +3010,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             direct_obs_used = "직접 관측" in obs_source_msg
             weight_status_msg = f"🔒 배치 고정 가중치·임계값 적용 (기준 {last_upd} · 누적 {upd_cnt}일 차 · 다음 갱신 {BATCH_SCHEDULE_LABEL})"
         else:
-            cum_weights = _seed_kimg_weight_map({m: 1.0 for m in all_keys if m != "kimg"}, all_keys)
+            cum_weights = _seed_kim_family_weight_map({m:1.0 for m in all_keys if m not in ("kimr","kimg","kiml")},all_keys)
             prev_weights = dict(cum_weights)
             daily_weights = {}
             metrics = _empty_metrics_dict()
@@ -2931,7 +3083,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         )
 
         if need_init:
-            eq_init = _seed_kimg_weight_map({m: 1.0 for m in all_keys if m != "kimg"}, all_keys)
+            eq_init = _seed_kim_family_weight_map({m:1.0 for m in all_keys if m not in ("kimr","kimg","kiml")},all_keys)
             aligned_prev, new_cum = update_weights_fair(eq_init, daily_weights, all_keys, lr=eff_lr)
             history[matched_key] = {
                 "stn_id": stn_info["stn"], "lat": stn_info["lat"], "lon": stn_info["lon"],
@@ -3307,7 +3459,7 @@ def build_dynamic_qa_context(question, res):
 
     elif target_reg is not None and target_reg != curr_reg and target_reg in JEJU_STATIONS:
         stn_o = JEJU_STATIONS[target_reg]
-        om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
+        om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimr", "kimg", "kiml")]
         df_o, ld_o, _, _, _, _, _ = fetch_open_meteo_resilient(stn_o["lat"], stn_o["lon"], om_keys, past_days=0, now_kst=now_kst)
         if not df_o.empty and ld_o:
             hist_db = _load_json_safe(WEIGHT_HISTORY_FILE, {})
@@ -3917,9 +4069,11 @@ def run_self_tests():
     # 7) best_match 키의 공식 모델 격리 확인
     _check("Open-Meteo best_match 공식 모델 격리", EMERGENCY_BEST_MATCH_KEY not in MODELS)
 
-    # 7-A) KIMG 초기 편입은 2%이며 기존 모델 상대 가중치 비율을 유지한다.
-    seed_test = _seed_kimg_weight_map({"ecmwf_ifs025": 60.0, "gfs_seamless": 40.0}, MODELS.keys())
-    _check("KIMG 2% 최초 편입 및 기존 비율 보존", abs(sum(seed_test.values())-100.0)<1e-6 and seed_test["kimg"]==2.0 and abs(seed_test["ecmwf_ifs025"]/seed_test["gfs_seamless"]-1.5)<0.01, str(seed_test))
+    # 7-A) KIM 3종 합계 7% 최초 편입 및 비-KIM 상대비율 보존.
+    seed_test=_seed_kim_family_weight_map({"ecmwf_ifs025":60.0,"gfs_seamless":40.0},MODELS.keys())
+    _check("KIM 3종 합계 7% 최초 편입 및 기존 비율 보존",abs(sum(seed_test.values())-100.0)<1e-6 and abs(sum(seed_test[k] for k in ("kimr","kimg","kiml"))-7.0)<1e-6 and seed_test["kimr"]==2.33 and seed_test["kimg"]==2.34 and seed_test["kiml"]==2.33 and abs(seed_test["ecmwf_ifs025"]/seed_test["gfs_seamless"]-1.5)<0.01,str(seed_test))
+    migrated_test,did_migrate=_migrate_kim_family_weight_map({"ecmwf_ifs025":58.8,"gfs_seamless":39.2,"kimg":2.0})
+    _check("기존 KIMG 2% 장부를 KIM 3종 합계 7%로 안전 이관",did_migrate and abs(sum(migrated_test.values())-100.0)<1e-6 and abs(sum(migrated_test[k] for k in ("kimr","kimg","kiml"))-7.0)<1e-6)
 
     # 7-B) KIMG 적설 자료가 없으면 0으로 바꾸지 않고 NaN으로 유지한다.
     kimg_rows = {
@@ -3959,6 +4113,27 @@ def run_self_tests():
         df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
     )
     _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored"])
+    kim_rows_test={"T2":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":273.15+i*0.1} for i in range(25)],"RAIN":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":float(i)*0.1} for i in range(25)]}
+    kimr_df_test=_kim_regional_build_hourly("kimr",kim_rows_test)
+    _check("KIMR 기온·시간별 강수량 및 확률 변환",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and abs(kimr_df_test["precipitation_kimr"].iloc[1]-0.1)<1e-6 and kimr_df_test["precipitation_probability_kimr"].iloc[1]==40.0)
+    kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
+    _check("KIML 기온·시간별 강수량 및 확률 변환",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and abs(kiml_df_test["precipitation_kiml"].iloc[1]-0.1)<1e-6 and kiml_df_test["precipitation_probability_kiml"].iloc[1]==40.0)
+    reset_rain=pd.Series([0.0,1.0,0.2,0.7],index=pd.date_range("2026-12-01 00:00",periods=4,freq="h"))
+    reset_hourly=_kim_regional_hourly_rain_from_accumulation(reset_rain)
+    _check("KIM RAIN 누적 리셋 구간 시간별 차분 처리",abs(reset_hourly.iloc[1]-1.0)<1e-6 and abs(reset_hourly.iloc[2]-0.2)<1e-6 and abs(reset_hourly.iloc[3]-0.5)<1e-6)
+    kim_ens_input = pd.DataFrame({
+        "temperature_2m_kimr":[0.0],"precipitation_kimr":[np.nan],"precipitation_probability_kimr":[np.nan],"wind_speed_10m_kimr":[np.nan],
+        "temperature_2m_kimg":[2.0],"precipitation_kimg":[2.0],"precipitation_probability_kimg":[80.0],"wind_speed_10m_kimg":[np.nan],
+        "temperature_2m_kiml":[4.0],"precipitation_kiml":[np.nan],"precipitation_probability_kiml":[np.nan],"wind_speed_10m_kiml":[np.nan]
+    },index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
+    kim_ens_weights={"kimr":2.33,"kimg":2.34,"kiml":2.33}
+    kim_ens_out=_synthesize_ensemble_df(kim_ens_input,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
+    _check("KIM 3종 기온 + KIM 계열 강수 가중 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==1)
+    kim_ens_missing=kim_ens_input.copy()
+    kim_ens_missing["precipitation_kimr"]=np.nan
+    kim_ens_missing["precipitation_probability_kimr"]=np.nan
+    kim_ens_missing_out=_synthesize_ensemble_df(kim_ens_missing,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
+    _check("KIM 강수 결측 시 나머지 모델로 변수별 재정규화",np.isfinite(kim_ens_missing_out["Ensemble_Prob"].iloc[0]) and kim_ens_missing_out["Rain_Total_Models"].iloc[0]==1 and abs(kim_ens_missing_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6)
 
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
@@ -4119,7 +4294,7 @@ if "--auto-update" in sys.argv:
     now_kst_batch = datetime.now(KST).replace(tzinfo=None)
     today_ymd_batch = now_kst_batch.date().strftime("%Y%m%d")
     yesterday_str_batch = (now_kst_batch.date() - timedelta(days=1)).strftime("%Y%m%d")
-    om_keys_batch = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
+    om_keys_batch = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimr", "kimg", "kiml")]
 
     print(f"🚀 [무인 스케줄러 {APP_VERSION}] 시작 ({now_kst_batch.strftime('%Y-%m-%d %H:%M')} KST) | KMA_AUTH_KEY 감지: {bool(KMA_AUTH_KEY)} (길이: {len(KMA_AUTH_KEY)}자)", flush=True)
 
@@ -4137,11 +4312,14 @@ if "--auto-update" in sys.argv:
     print(f"⏱️ [프리페치 1/4] Open-Meteo 다중좌표 일괄수집: {om_sec:.2f}s ({om_ok}/{total_n}개소 적재 | {om_note})", flush=True)
 
     kimg_sec, kimg_ok, kimg_note = prefetch_kimg_jeju_cache(KMA_AUTH_KEY)
-    print(f"⏱️ [프리페치 2/4] KIMG 기온·강수·적설 거점캐시: {kimg_sec:.2f}s ({kimg_ok}/4개소 | {kimg_note})", flush=True)
+    print(f"⏱️ [프리페치 2/5] KIMG 기온·강수·적설 거점캐시: {kimg_sec:.2f}s ({kimg_ok}/4개소 | {kimg_note})", flush=True)
+    kim_regional_results=prefetch_kim_regional_family()
+    for kim_key,(kim_sec,kim_ok,kim_note) in kim_regional_results.items():
+        print(f"⏱️ [프리페치 3/5] {kim_key.upper()} 기온·강수 거점캐시: {kim_sec:.2f}s ({kim_ok}/4개소 | {kim_note})",flush=True)
 
     nasa_ok_batch, nasa_batch_sec, nasa_batch_msg, nasa_used_lvl, nasa_cells = prefetch_nasa_jeju_grid_cache_adaptive()
     nasa_diag_after = _load_nasa_diag()
-    print(f"⏱️ [프리페치 3/4] NASA GEOS-FP 적응형 캐시: {nasa_batch_sec:.2f}s | {nasa_batch_msg}", flush=True)
+    print(f"⏱️ [프리페치 4/5] NASA GEOS-FP 적응형 캐시: {nasa_batch_sec:.2f}s | {nasa_batch_msg}", flush=True)
     print(f"🛠️ [NASA 자동복구 진단] 상태: {nasa_diag_after['last_status']} | 권장단계: L{nasa_diag_after['recommended_level']} | 연속실패: {nasa_diag_after['consecutive_full_fails']}회 | 조치: {nasa_diag_after['last_action']}", flush=True)
 
     kma_sec, asos_sec, asos_ok, aws_dir, aws_int, aws_fails, kma_tripped = prefetch_kma_obs_batch(
@@ -4254,7 +4432,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.15)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.16)]
 # ==========================================
 import streamlit as st
 
@@ -4447,8 +4625,16 @@ with tab_forecast:
             else:
                 active_count = len(result.get("active_models", {}))
                 nasa_mode = f"NASA L{result['nasa_level']}" if result.get("nasa_loaded") else "NASA 제외"
-                kimg_mode = ("KIMG 포함" if "kimg" in result.get("active_models", {}) else ("KIMG 눈자료 별도표시" if result.get("kimg_snow_available") else "KIMG 캐시 미수신"))
-                m_mode = f"{active_count}개 모델({nasa_mode} · {kimg_mode})"
+                kim_modes = []
+                for kim_key in ("kimr", "kimg", "kiml"):
+                    if kim_key in result.get("active_models", {}):
+                        kim_modes.append(f"{kim_key.upper()} 포함")
+                    elif kim_key == "kimg" and result.get("kimg_snow_available"):
+                        kim_modes.append("KIMG 눈자료만")
+                    else:
+                        kim_modes.append(f"{kim_key.upper()} 미수신")
+                kim_mode = "KIM " + "/".join(kim_modes)
+                m_mode = f"{active_count}개 모델({nasa_mode} · {kim_mode})"
             status_box.update(
                 label=f"✅ [{selected_region}] {m_mode} 완료! (총 {tm['total']:.2f}s — OM {tm['om']:.2f}s / NASA 0.00s / KMA 0.00s)",
                 state="complete", expanded=False
@@ -4477,9 +4663,10 @@ with tab_forecast:
             active_count = len(res.get("active_models", {}))
             nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
             kimg_badge = ("KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else ("KIMG 눈자료 별도표시" if res.get("kimg_snow_available") else "KIMG 캐시 미수신"))
+            kim_regional_badge = "KIMR·KIML 기온전용" if any(k in res.get("active_models", {}) for k in ("kimr","kiml")) else "KIMR·KIML 미수신"
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
-                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge}) | ⏱️ 총 {tm['total']:.2f}s"
+                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge} · {kim_regional_badge}) | ⏱️ 총 {tm['total']:.2f}s"
             )
 
         r1_c1, r1_c2 = st.columns(2)
@@ -4503,7 +4690,7 @@ with tab_forecast:
             snow_depth_peak = _fmt_num(df_24h["Snow_Depth_cm"].max(), ".1f", "cm")
             st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (KIMG 강설량·기온 환산; 기온 결측 시 앙상블 기온 보조)")
 
-        st.markdown(f"#### 📊 1. [{selected_region}] 12대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
+        st.markdown(f"#### 📊 1. [{selected_region}] 14대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
         score_rows = []
         for rk, (mc, fw) in enumerate(sorted_w, 1):
             me = res["metrics"].get(mc, {})
@@ -4520,7 +4707,7 @@ with tab_forecast:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
             st_lbl = f"✅ 채점({me.get('eval_hours',0)}h·{p_src})" if is_scored else "⏸️ 제외(가중치 동결)"
-            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIMG·풍속 미수신)" if mc == "kimg" else "중립(L2/L3)")
+            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIM 계열·풍속 미수신)" if mc in ("kimr", "kimg", "kiml") else "중립(L2/L3)")
             score_rows.append({
                 "순위": f"{rk}위",
                 "기상 모델(예보범위)": m_lbl,

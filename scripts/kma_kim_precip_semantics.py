@@ -93,8 +93,16 @@ def fetch_asos_rain_observations(session, key, station_id, cycle_utc):
                     "tm1_kst": start_kst, "tm2_kst": end_kst}
     params = {"tm1": start_kst, "tm2": end_kst, "stn": str(station_id),
               "help": "1", "disp": "0", "authKey": key}
-    response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 40))
-    response.raise_for_status()
+    response = None
+    for attempt in range(3):
+        try:
+            response = session.get(ASOS_ENDPOINT, params=params, timeout=(10, 55))
+            response.raise_for_status()
+            break
+        except requests.RequestException:
+            if attempt >= 2:
+                raise
+            time.sleep(2 * (attempt + 1))
     response_lines = (response.text or "").splitlines()
     header_samples = [line.strip() for line in response_lines
                       if line.strip().startswith("#") and re.search(r"RN|IR|강수", line, re.I)][:12]

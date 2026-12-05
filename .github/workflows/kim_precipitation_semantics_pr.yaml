@@ -1,0 +1,31 @@
+name: KIM Precipitation Parser Quick Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.py"
+      - "scripts/kma_asos_rain_event_scan.py"
+      - "scripts/kma_kim_standard_precip_probe.py"
+      - ".github/workflows/kim_precipitation_semantics_pr.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile KIM precipitation tools
+        run: |
+          python -m py_compile scripts/kma_asos_rain_event_scan.py
+          python -m py_compile scripts/kma_kim_standard_precip_probe.py
