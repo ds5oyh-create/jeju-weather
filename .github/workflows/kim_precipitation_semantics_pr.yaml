@@ -45,12 +45,12 @@ jobs:
               if int(item.get("rain_records", 0)) <= 0:
                   continue
               cycle = datetime.strptime(item["cycle_utc"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
-              if timedelta(0) <= now - cycle <= timedelta(hours=72):
-                  candidates.append((cycle, item["cycle_utc"]))
-          chosen = max(candidates)[1] if candidates else ""
+              if timedelta(0) <= now - cycle <= timedelta(hours=120):
+                  candidates.append((float(item.get("observed_rain_sum_mm", 0.0)), cycle, item["cycle_utc"]))
+          chosen = max(candidates)[2] if candidates else ""
           print("cycle=" + chosen)
           print("skip=" + ("false" if chosen else "true"))
-          print("note=" + ("Selected recent rainy KIM issue cycle " + chosen if chosen else "No recent rainy issue cycle; semantics check skipped"))
+          print("note=" + ("Selected strongest recent rain cycle " + chosen if chosen else "No recent positive-rain cycle; semantics check skipped"))
           PY
       - name: Collect raw KIM precipitation sequences and ASOS comparison
         if: steps.cycle.outputs.cycle != ''
