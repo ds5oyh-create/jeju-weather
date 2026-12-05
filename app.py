@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.15 기본 설정]
+# [0. 시크릿 로더 및 v9.16 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -2763,7 +2763,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.15 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
+# [6. v9.16 통합 파이프라인 (KIM 3종 앙상블 · 스냅샷전용 학습 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -4096,6 +4096,19 @@ def run_self_tests():
     _check("KIMR 기온·누적강수 변환 및 KST 시각",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and kimr_df_test["precipitation_kimr"].notna().sum()>=12)
     kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
     _check("KIML 기온·누적강수 독립 변환",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and kiml_df_test["precipitation_probability_kiml"].notna().sum()>=12)
+    kim_ens_input = pd.DataFrame({
+        "temperature_2m_kimr":[0.0],"precipitation_kimr":[1.0],"precipitation_probability_kimr":[65.0],"wind_speed_10m_kimr":[np.nan],
+        "temperature_2m_kimg":[2.0],"precipitation_kimg":[2.0],"precipitation_probability_kimg":[80.0],"wind_speed_10m_kimg":[np.nan],
+        "temperature_2m_kiml":[4.0],"precipitation_kiml":[3.0],"precipitation_probability_kiml":[95.0],"wind_speed_10m_kiml":[np.nan]
+    },index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
+    kim_ens_weights={"kimr":2.33,"kimg":2.34,"kiml":2.33}
+    kim_ens_out=_synthesize_ensemble_df(kim_ens_input,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
+    _check("KIM 3종의 기온·강수·강수확률 실제 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==3)
+    kim_ens_missing=kim_ens_input.copy()
+    kim_ens_missing["precipitation_kimr"]=np.nan
+    kim_ens_missing["precipitation_probability_kimr"]=np.nan
+    kim_ens_missing_out=_synthesize_ensemble_df(kim_ens_missing,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
+    _check("KIM 강수 결측 시 나머지 모델로 변수별 재정규화",np.isfinite(kim_ens_missing_out["Ensemble_Prob"].iloc[0]) and kim_ens_missing_out["Rain_Total_Models"].iloc[0]==2 and abs(kim_ens_missing_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6)
 
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
@@ -4394,7 +4407,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.15)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.16)]
 # ==========================================
 import streamlit as st
 
@@ -4587,8 +4600,16 @@ with tab_forecast:
             else:
                 active_count = len(result.get("active_models", {}))
                 nasa_mode = f"NASA L{result['nasa_level']}" if result.get("nasa_loaded") else "NASA 제외"
-                kimg_mode = ("KIMG 포함" if "kimg" in result.get("active_models", {}) else ("KIMG 눈자료 별도표시" if result.get("kimg_snow_available") else "KIMG 캐시 미수신"))
-                m_mode = f"{active_count}개 모델({nasa_mode} · {kimg_mode})"
+                kim_modes = []
+                for kim_key in ("kimr", "kimg", "kiml"):
+                    if kim_key in result.get("active_models", {}):
+                        kim_modes.append(f"{kim_key.upper()} 포함")
+                    elif kim_key == "kimg" and result.get("kimg_snow_available"):
+                        kim_modes.append("KIMG 눈자료만")
+                    else:
+                        kim_modes.append(f"{kim_key.upper()} 미수신")
+                kim_mode = "KIM " + "/".join(kim_modes)
+                m_mode = f"{active_count}개 모델({nasa_mode} · {kim_mode})"
             status_box.update(
                 label=f"✅ [{selected_region}] {m_mode} 완료! (총 {tm['total']:.2f}s — OM {tm['om']:.2f}s / NASA 0.00s / KMA 0.00s)",
                 state="complete", expanded=False
@@ -4643,7 +4664,7 @@ with tab_forecast:
             snow_depth_peak = _fmt_num(df_24h["Snow_Depth_cm"].max(), ".1f", "cm")
             st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (KIMG 강설량·기온 환산; 기온 결측 시 앙상블 기온 보조)")
 
-        st.markdown(f"#### 📊 1. [{selected_region}] 12대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
+        st.markdown(f"#### 📊 1. [{selected_region}] 14대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
         score_rows = []
         for rk, (mc, fw) in enumerate(sorted_w, 1):
             me = res["metrics"].get(mc, {})
@@ -4660,7 +4681,7 @@ with tab_forecast:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
             st_lbl = f"✅ 채점({me.get('eval_hours',0)}h·{p_src})" if is_scored else "⏸️ 제외(가중치 동결)"
-            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIMG·풍속 미수신)" if mc == "kimg" else "중립(L2/L3)")
+            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIM 계열·풍속 미수신)" if mc in ("kimr", "kimg", "kiml") else "중립(L2/L3)")
             score_rows.append({
                 "순위": f"{rk}위",
                 "기상 모델(예보범위)": m_lbl,
