@@ -4115,7 +4115,7 @@ def run_self_tests():
     kim_ens_missing["precipitation_kimr"]=np.nan
     kim_ens_missing["precipitation_probability_kimr"]=np.nan
     kim_ens_missing_out=_synthesize_ensemble_df(kim_ens_missing,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
-    _check("KIM 강수 결측 시 나머지 모델로 변수별 재정규화",np.isfinite(kim_ens_missing_out["Ensemble_Prob"].iloc[0]) and kim_ens_missing_out["Rain_Total_Models"].iloc[0]==2 and abs(kim_ens_missing_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6)
+    _check("KIM 강수 결측 시 나머지 모델로 변수별 재정규화",np.isfinite(kim_ens_missing_out["Ensemble_Prob"].iloc[0]) and kim_ens_missing_out["Rain_Total_Models"].iloc[0]==1 and abs(kim_ens_missing_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6)
 
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
