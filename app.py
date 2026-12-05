@@ -3920,8 +3920,35 @@ if "--kimg-cache-transform" in sys.argv:
                 "snow_probability_valid_hours": int(hourly["snowfall_probability_kimg"].notna().sum()),
                 "status": "PASS" if ok else "FAIL"
             }, ensure_ascii=False), flush=True)
-        print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4", flush=True)
-        sys.exit(0 if integration_ok > 0 else 1)
+        # API 응답으로 실제 캐시 구조를 만들고, 운영 함수의 거점 선택·캐시 파싱까지 왕복 검증한다.
+        cache_stations = {}
+        for station in ASOS_HUBS.values():
+            st_name = station["name"]
+            rows_by_var = {
+                item["variable"]: item.get("rows", [])
+                for item in probe_stations if item.get("name") == st_name
+            }
+            hourly = _kimg_build_hourly(station, rows_by_var)
+            if hourly is None:
+                continue
+            cache_stations[st_name] = {
+                "lat": station["lat"], "lon": station["lon"],
+                "times": [x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],
+                "data": {col: [None if pd.isna(v) else round(float(v), 4) for v in hourly[col].tolist()] for col in hourly.columns}
+            }
+        _KIMG_CACHE_MEM = {
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "stations": cache_stations
+        }
+        cache_map_ok = 0
+        for st_info in BASE_ASOS_STATIONS.values():
+            mapped_df, mapped_note = fetch_kimg_cache_for_station(st_info)
+            ok = (not mapped_df.empty and mapped_df["temperature_2m_kimg"].notna().sum() >= 12
+                  and mapped_df["precipitation_kimg"].notna().sum() >= 12)
+            cache_map_ok += int(ok)
+            print(f"CACHE_MAP {st_info['desc']}: {'PASS' if ok else 'FAIL'} · {mapped_note}", flush=True)
+        print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4 | CACHE_MAP {cache_map_ok}/4", flush=True)
+        sys.exit(0 if integration_ok > 0 and cache_map_ok > 0 else 1)
     except Exception as exc:
         print(f"APP_TRANSFORM_ERROR {type(exc).__name__}: {exc}", flush=True)
         sys.exit(1)
