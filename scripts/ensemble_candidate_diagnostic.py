@@ -77,7 +77,19 @@ def probe(session, key, station, group, variable, hf2, interval, max_distance_km
             try:
                 response = session.get(ENDPOINT, params=params, timeout=(8, 35))
                 elapsed = round(time.monotonic() - started, 2)
-                rows = parse_rows(response.text or "", cycle)
+                body = response.text or ""
+                if response.status_code in (401, 403):
+                    safe_body = body.replace(key, "[REDACTED]").strip()[:500]
+                    return {
+                        "station": station["name"], "stn": station["stn"],
+                        "group": group, "variable": variable, "status": "AUTH_ERROR",
+                        "error": f"HTTP {response.status_code}",
+                        "response_excerpt": safe_body, "attempts": attempts + [{
+                            "cycle": cycle, "attempt": attempt,
+                            "http_status": response.status_code, "elapsed_s": elapsed,
+                        }],
+                    }
+                rows = parse_rows(body, cycle)
                 api_errors = [
                     x.strip()[:180] for x in (response.text or "").splitlines()
                     if re.search(r"#\s*ERROR\s*:", x, re.I)
@@ -154,6 +166,7 @@ def main():
         jobs.append((station_map[station_name], "KIMG", variable, 48, 3, 15.0))
 
     print(f"Diagnostic issue cycles UTC: {cycles}", flush=True)
+    print(f"KMA_AUTH_KEY present: yes (length={len(key)}; value suppressed)", flush=True)
     print(f"Read-only request count: {len(jobs)}", flush=True)
     results = []
     for index, args in enumerate(jobs, 1):
@@ -161,6 +174,9 @@ def main():
         results.append(item)
         print(json.dumps(item, ensure_ascii=False), flush=True)
         print(f"PROGRESS {index}/{len(jobs)}", flush=True)
+        if item["status"] == "AUTH_ERROR":
+            print("STOP: API authentication rejected; remaining requests skipped.", flush=True)
+            break
 
     summary = {}
     for group in ("KIMR", "KIML"):
@@ -203,6 +219,8 @@ def main():
         json.dump(report, f, ensure_ascii=False, indent=2)
     print("SUMMARY " + json.dumps(summary, ensure_ascii=False), flush=True)
     print("PAIRED " + json.dumps(paired, ensure_ascii=False), flush=True)
+    if any(x["status"] == "AUTH_ERROR" for x in results):
+        raise SystemExit("KMA API authentication failed; no model availability conclusions can be drawn.")
 
 
 if __name__ == "__main__":
