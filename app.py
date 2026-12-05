@@ -3807,7 +3807,7 @@ def run_self_tests():
         "prec_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": float(i*3)} for i in range(17)]
     }
     kimg_df_test = _kimg_build_hourly({}, kimg_rows)
-    _check("KIMG 적설 미수신은 0이 아닌 NaN", kimg_df_test is not None and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
+    _check("KIMG UTC 시각의 KST 변환 및 적설 미수신 NaN 유지", kimg_df_test is not None and kimg_df_test.index[0] == pd.Timestamp("2026-12-01 09:00:00") and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
     snow_rows = {
         "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 270.0} for i in range(17)],
         "snowd": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.2} for i in range(17)],
