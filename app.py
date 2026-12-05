@@ -892,7 +892,7 @@ def _kimg_fetch_variable(station, variable, cycle, session):
     last_error = ""
     for attempt in range(2):
         try:
-            response = session.get(_KIMG_ENDPOINT, params=params, timeout=(8, 35))
+            response = session.get(_KIMG_ENDPOINT, params=params, timeout=(8, 55))
             body = response.text or ""
             rows = _kimg_parse_rows(body, cycle)
             if response.status_code == 200 and rows:
