@@ -2938,9 +2938,9 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         if usable>=12:
             active_models[kim_key]=MODELS[kim_key]["name"];model_max_hours[kim_key]=usable
             ps=pd.to_numeric(df_mod.get(p_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")
-            prob_source_map[kim_key]="강수환산" if ps.notna().sum()>=12 else "강수미수신(NaN)"
-            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"✅ 사용중" if th>=12 and rh>=12 else "⚠️ 핵심변수 부분수신","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 {rh}h · {kim_note}"}
-            if log_cb:log_cb(f"✔ [{kim_key.upper()}] 실제 앙상블 편입 (기온 {th}h / 강수 {rh}h)")
+            prob_source_map[kim_key]="강수검증대기(NaN)"
+            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⚠️ 기온만 사용(강수 검증대기)" if th>=12 else "⚠️ 기온 자료시간 부족","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 검증대기(앙상블 제외) · {kim_note}"}
+            if log_cb:log_cb(f"✔ [{kim_key.upper()}] 기온만 실제 앙상블 편입 (강수·강수확률은 의미 검증 전까지 제외, 기온 {th}h)")
         else:
             with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⚠️ 시간부족제외","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 {rh}h · {kim_note}"}
 
@@ -4101,6 +4101,8 @@ def run_self_tests():
     _check("KIMR 기온 변환 및 미검증 강수 차단",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and kimr_df_test["precipitation_kimr"].isna().all() and kimr_df_test["precipitation_probability_kimr"].isna().all())
     kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
     _check("KIML 기온 변환 및 미검증 강수 차단",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and kiml_df_test["precipitation_kiml"].isna().all() and kiml_df_test["precipitation_probability_kiml"].isna().all())
+    stale_kim_cache_test=_mask_unverified_kim_regional_precipitation(pd.DataFrame({"precipitation_kimr":[1.2],"precipitation_probability_kimr":[80.0],"temperature_2m_kimr":[3.0]}),"kimr")
+    _check("이전 KIMR 캐시의 미검증 강수값도 재사용 차단",stale_kim_cache_test["precipitation_kimr"].isna().all() and stale_kim_cache_test["precipitation_probability_kimr"].isna().all() and stale_kim_cache_test["temperature_2m_kimr"].iloc[0]==3.0)
     kim_ens_input = pd.DataFrame({
         "temperature_2m_kimr":[0.0],"precipitation_kimr":[np.nan],"precipitation_probability_kimr":[np.nan],"wind_speed_10m_kimr":[np.nan],
         "temperature_2m_kimg":[2.0],"precipitation_kimg":[2.0],"precipitation_probability_kimg":[80.0],"wind_speed_10m_kimg":[np.nan],
@@ -4643,9 +4645,10 @@ with tab_forecast:
             active_count = len(res.get("active_models", {}))
             nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
             kimg_badge = ("KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else ("KIMG 눈자료 별도표시" if res.get("kimg_snow_available") else "KIMG 캐시 미수신"))
+            kim_regional_badge = "KIMR·KIML 기온전용" if any(k in res.get("active_models", {}) for k in ("kimr","kiml")) else "KIMR·KIML 미수신"
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
-                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge}) | ⏱️ 총 {tm['total']:.2f}s"
+                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge} · {kim_regional_badge}) | ⏱️ 총 {tm['total']:.2f}s"
             )
 
         r1_c1, r1_c2 = st.columns(2)
