@@ -1114,7 +1114,7 @@ def fetch_kimg_cache_for_station(stn_info):
         return pd.DataFrame(), f"KIMG 캐시 파싱 실패({str(exc)[:60]})"
 
 
-_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2"}}}  # RAIN 누적/리셋 의미 검증 전까지 KIMR/KIML은 기온만 투입
+_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2","rain":"RAIN"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2","rain":"RAIN"}}}  # RAIN 원시 누적값을 시간별 차분으로 변환해 강수량·확률에 반영
 _KIM_REGIONAL_CACHE_FILES={"kimr":KIMR_LATEST_CACHE_FILE,"kiml":KIML_LATEST_CACHE_FILE}
 
 def _kim_regional_fetch_variable(model_key,station,variable,cycle):
@@ -1133,6 +1133,18 @@ def _kim_regional_fetch_variable(model_key,station,variable,cycle):
   if attempt<2:time.sleep(1.0*(attempt+1))
  return [],last_error or "유효 자료 없음"
 
+def _kim_regional_hourly_rain_from_accumulation(series):
+ """KIM RAIN 누적값을 시간별 강수량으로 변환한다. 누적 리셋은 새 구간의 현재값으로 처리."""
+ series=pd.to_numeric(series,errors="coerce").sort_index()
+ elapsed=series.index.to_series().diff().dt.total_seconds()/3600.0
+ delta=series.diff()
+ # KIMR/KIML RAIN은 mm 누적장. 증가분은 시간차로 나누고, 리셋(음의 차분)은 현재 누적값을 새 구간량으로 본다.
+ amount=delta.where(delta>=0.0,series)
+ valid=(elapsed>0.0)&(elapsed<=1.5)&series.notna()&series.shift(1).notna()
+ rate=(amount/elapsed.where(valid)).where(valid)
+ rate.index=series.index
+ return rate.clip(lower=0.0)
+
 def _kim_regional_build_hourly(model_key,rows_by_var):
  series_map={}
  for var,rows in rows_by_var.items():
@@ -1145,9 +1157,13 @@ def _kim_regional_build_hourly(model_key,rows_by_var):
  out=pd.DataFrame(index=hourly_idx);temp=series_map.get("T2");rain=series_map.get("RAIN")
  if temp is not None and len(temp.dropna())>=12:out[f"temperature_2m_{model_key}"]=temp.reindex(hourly_idx).interpolate(method="time",limit=3,limit_direction="both")-273.15
  else:out[f"temperature_2m_{model_key}"]=np.nan
- # KIMR/KIML RAIN은 누적/리셋 규칙과 관측 검증 표본이 부족하므로 생산 강수 입력에서 제외한다.
- out[f"precipitation_{model_key}"]=np.nan
- out[f"precipitation_probability_{model_key}"]=np.nan
+ if rain is not None and len(rain.dropna())>=2:
+  hourly_rain=_kim_regional_hourly_rain_from_accumulation(rain)
+  out[f"precipitation_{model_key}"]=hourly_rain.reindex(hourly_idx).clip(lower=0.0)
+  out[f"precipitation_probability_{model_key}"]=estimate_prob_from_rain(out[f"precipitation_{model_key}"])
+ else:
+  out[f"precipitation_{model_key}"]=np.nan
+  out[f"precipitation_probability_{model_key}"]=np.nan
  out[f"wind_speed_10m_{model_key}"]=np.nan
  return out
 
@@ -1205,7 +1221,6 @@ def fetch_kim_regional_cache_for_station(model_key,stn_info):
  if not item:return pd.DataFrame(),f"{model_key.upper()} {best_name} 거점 캐시 없음"
  try:
   idx=pd.to_datetime(item["times"]);df=pd.DataFrame({c:pd.to_numeric(v,errors="coerce") for c,v in item.get("data",{}).items()},index=idx)
-  df=_mask_unverified_kim_regional_precipitation(df,model_key)  # 이전 버전 캐시의 강수값도 차단
   return df,f"{model_key.upper()} {best_name} 거점 매핑({best_dist:.1f}km,{age_h:.1f}h)"
  except Exception as exc:return pd.DataFrame(),f"{model_key.upper()} 캐시 파싱 실패({str(exc)[:60]})"
 
@@ -2938,9 +2953,11 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         if usable>=12:
             active_models[kim_key]=MODELS[kim_key]["name"];model_max_hours[kim_key]=usable
             ps=pd.to_numeric(df_mod.get(p_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")
-            prob_source_map[kim_key]="강수검증대기(NaN)"
-            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⚠️ 기온만 사용(강수 검증대기)" if th>=12 else "⚠️ 기온 자료시간 부족","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 검증대기(앙상블 제외) · {kim_note}"}
-            if log_cb:log_cb(f"✔ [{kim_key.upper()}] 기온만 실제 앙상블 편입 (강수·강수확률은 의미 검증 전까지 제외, 기온 {th}h)")
+            ps=pd.to_numeric(df_mod.get(p_col,pd.Series(np.nan,index=df_mod.index)),errors="coerce")
+            prob_source_map[kim_key]="강수환산" if int(ps[future_idx].notna().sum())>=12 else "강수미수신(NaN)"
+            status="✅ 기온·시간별 강수 실제 투입" if th>=12 and rh>=12 else ("⚠️ 기온·강수 부분수신" if th>=12 or rh>=12 else "⚠️ 자료시간 부족")
+            with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":status,"max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 시간별 강수 {rh}h · {kim_note}"}
+            if log_cb:log_cb(f"✔ [{kim_key.upper()}] 실제 앙상블 편입 (기온 {th}h / 시간별 강수 {rh}h / 강수확률 {'수신' if ps[future_idx].notna().sum()>=12 else '결측'})")
         else:
             with _LOCK:SYSTEM_HEALTH["model_registry"][kim_key]={"status":"⚠️ 시간부족제외","max_hours":usable,"latency_s":0.0,"note":f"기온 {th}h · 강수 {rh}h · {kim_note}"}
 
@@ -4098,11 +4115,12 @@ def run_self_tests():
     _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored"])
     kim_rows_test={"T2":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":273.15+i*0.1} for i in range(25)],"RAIN":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":float(i)*0.1} for i in range(25)]}
     kimr_df_test=_kim_regional_build_hourly("kimr",kim_rows_test)
-    _check("KIMR 기온 변환 및 미검증 강수 차단",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and kimr_df_test["precipitation_kimr"].isna().all() and kimr_df_test["precipitation_probability_kimr"].isna().all())
+    _check("KIMR 기온·시간별 강수량 및 확률 변환",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and abs(kimr_df_test["precipitation_kimr"].iloc[1]-0.1)<1e-6 and kimr_df_test["precipitation_probability_kimr"].iloc[1]==40.0)
     kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
-    _check("KIML 기온 변환 및 미검증 강수 차단",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and kiml_df_test["precipitation_kiml"].isna().all() and kiml_df_test["precipitation_probability_kiml"].isna().all())
-    stale_kim_cache_test=_mask_unverified_kim_regional_precipitation(pd.DataFrame({"precipitation_kimr":[1.2],"precipitation_probability_kimr":[80.0],"temperature_2m_kimr":[3.0]}),"kimr")
-    _check("이전 KIMR 캐시의 미검증 강수값도 재사용 차단",stale_kim_cache_test["precipitation_kimr"].isna().all() and stale_kim_cache_test["precipitation_probability_kimr"].isna().all() and stale_kim_cache_test["temperature_2m_kimr"].iloc[0]==3.0)
+    _check("KIML 기온·시간별 강수량 및 확률 변환",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and abs(kiml_df_test["precipitation_kiml"].iloc[1]-0.1)<1e-6 and kiml_df_test["precipitation_probability_kiml"].iloc[1]==40.0)
+    reset_rain=pd.Series([0.0,1.0,0.2,0.7],index=pd.date_range("2026-12-01 00:00",periods=4,freq="h"))
+    reset_hourly=_kim_regional_hourly_rain_from_accumulation(reset_rain)
+    _check("KIM RAIN 누적 리셋 구간 시간별 차분 처리",abs(reset_hourly.iloc[1]-1.0)<1e-6 and abs(reset_hourly.iloc[2]-0.2)<1e-6 and abs(reset_hourly.iloc[3]-0.5)<1e-6)
     kim_ens_input = pd.DataFrame({
         "temperature_2m_kimr":[0.0],"precipitation_kimr":[np.nan],"precipitation_probability_kimr":[np.nan],"wind_speed_10m_kimr":[np.nan],
         "temperature_2m_kimg":[2.0],"precipitation_kimg":[2.0],"precipitation_probability_kimg":[80.0],"wind_speed_10m_kimg":[np.nan],
@@ -4110,7 +4128,7 @@ def run_self_tests():
     },index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
     kim_ens_weights={"kimr":2.33,"kimg":2.34,"kiml":2.33}
     kim_ens_out=_synthesize_ensemble_df(kim_ens_input,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
-    _check("KIM 3종 기온 기여 + 검증된 KIMG만 강수 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==1)
+    _check("KIM 3종 기온 + KIM 계열 강수 가중 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==1)
     kim_ens_missing=kim_ens_input.copy()
     kim_ens_missing["precipitation_kimr"]=np.nan
     kim_ens_missing["precipitation_probability_kimr"]=np.nan
