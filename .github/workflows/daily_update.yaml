@@ -1,6 +1,11 @@
 name: Daily Jeju Weather Weight Updater
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app.py"
+      - ".github/workflows/daily_update.yaml"
   schedule:
     - cron: '42 21 * * *'   # KST 오전 06:42
   workflow_dispatch:
