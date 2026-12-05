@@ -1,4 +1,4 @@
-name: KIM Official Endpoint Comparison (Read-only)
+name: KIM Regional Rain Endpoint Comparison (Read-only)
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Compare official time-series and standardized point endpoints
+      - name: Compare KIMR/KIML RAIN from both official endpoints
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
         run: |
@@ -43,10 +43,10 @@ jobs:
           print("Additional official standardized point endpoint:", standard_url)
           print("No production data, weights, or caches will be changed.")
 
+          # Bounded read-only check of the production gap: regional RAIN.
           models = [
-              ("KIMG", "NE57", "t2m", "t2m", 15.0),
-              ("KIMR", "R030", "T2", "T2", 12.0),
-              ("KIML", "L010", "T2", "T2", 5.0),
+              ("KIMR", "R030", "RAIN", "RAIN"),
+              ("KIML", "L010", "RAIN", "RAIN"),
           ]
           stations = [
               ("제주", 33.5141, 126.5297),
@@ -71,7 +71,11 @@ jobs:
                   print(f"{label}: {'OK' if ok else 'CHECK'} HTTP={r.status_code} "
                         f"seconds={elapsed:.1f} bytes={len(body)} lines={len(lines)} "
                         f"numeric_lines={len(numeric)}")
-                  print("  response:", " | ".join(lines[:2])[:220] if lines else "(empty)")
+                  print("  response:", " | ".join(lines[:3])[:360] if lines else "(empty)")
+                  for line in lines[:3]:
+                      fields = line.split()
+                      if fields and re.match(r"^\\d{10}$", fields[0]):
+                          print("  forecast_row_fields:", len(fields), "sample:", fields[:8])
                   return ok
               except requests.RequestException as e:
                   elapsed = time.monotonic() - started
@@ -79,7 +83,7 @@ jobs:
                   return False
 
           results = []
-          for group, nwp, ts_var, std_var, _ in models:
+          for group, nwp, ts_var, std_var in models:
               for station, lat, lon in stations:
                   common = {"group": group, "data": "U", "tmfc": cycle,
                             "lon": f"{lon:.5f}", "lat": f"{lat:.5f}", "authKey": key}
@@ -101,6 +105,7 @@ jobs:
           for endpoint in ("time-series", "standard-point"):
               subset = [x for x in results if x[1] == endpoint]
               print(f"{endpoint}: {sum(x[2] for x in subset)}/{len(subset)}")
-          print("Interpretation: compare response availability, latency, and returned text; "
-                "HTTP 200 alone does not validate forecast values or variable semantics.")
+          print("Interpretation: this tests RAIN availability and response shape only. "
+                "HTTP 200 alone does not validate hourly-vs-accumulated semantics; "
+                "no production data, weights, or caches are changed.")
           PY
