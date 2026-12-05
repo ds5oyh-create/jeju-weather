@@ -911,7 +911,8 @@ def _kimg_build_hourly(station, rows_by_var):
     for var, rows in rows_by_var.items():
         if not rows:
             continue
-        idx = pd.to_datetime([x["valid_time"] for x in rows], format="%Y%m%d%H")
+        # KIMG valid_time is UTC; Open-Meteo and the app index are Asia/Seoul-naive.
+        idx = pd.to_datetime([x["valid_time"] for x in rows], format="%Y%m%d%H") + pd.Timedelta(hours=9)
         vals = pd.to_numeric([x["value"] for x in rows], errors="coerce")
         ser = pd.Series(vals, index=idx).sort_index()
         series_map[var] = ser[~ser.index.duplicated(keep="last")]
