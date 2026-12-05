@@ -361,6 +361,58 @@ def _empty_metrics_dict():
         for k in MODELS.keys()
     }
 
+
+def _normalize_metrics_dict(metrics):
+    """구버전 배치 기록의 누락 모델·필드를 기본 지표로 보완해 웹 표 렌더링을 보호한다."""
+    normalized = _empty_metrics_dict()
+    if not isinstance(metrics, dict):
+        return normalized
+
+    required_score_fields = ("eval_hours", "temp_mae", "temp_bias", "rain_mae", "prob_brier")
+    for model_key, saved in metrics.items():
+        if model_key not in normalized or not isinstance(saved, dict):
+            continue
+        row = normalized[model_key]
+        row.update(saved)
+
+        if row.get("scored") and any(
+            field not in saved or saved.get(field) is None
+            for field in required_score_fields
+        ):
+            row["scored"] = False
+
+        wind_value = saved.get("wind_mae")
+        if not bool(saved.get("has_wind", False)) or wind_value is None:
+            row["has_wind"] = False
+            row["wind_mae"] = 0.0
+            row["wind_bias"] = 0.0
+        else:
+            try:
+                wind_value = float(wind_value)
+                if math.isfinite(wind_value):
+                    row["wind_mae"] = wind_value
+                else:
+                    raise ValueError("non-finite wind_mae")
+            except (TypeError, ValueError):
+                row["has_wind"] = False
+                row["wind_mae"] = 0.0
+                row["wind_bias"] = 0.0
+
+    return normalized
+
+
+def _format_wind_metric(metric, model_code):
+    """풍속 점수가 없으면 0.0m/s로 오인하지 않고 중립 상태로 표시한다."""
+    neutral = "중립(KIM 계열·풍속 미수신)" if model_code in ("kimr", "kimg", "kiml") else "중립(L2/L3)"
+    if not isinstance(metric, dict) or not metric.get("has_wind", False):
+        return neutral
+    try:
+        wind_mae = float(metric.get("wind_mae"))
+    except (TypeError, ValueError):
+        return neutral
+    return f"±{wind_mae:.1f}m/s" if math.isfinite(wind_mae) else neutral
+
+
 # ==========================================
 # [0-B. 가산형 단체 투영 (Bounded Additive Simplex Projection)]
 # ==========================================
@@ -3079,7 +3131,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             cum_weights = reg_data["cumulative_weights"]
             prev_weights = reg_data.get("prev_weights", cum_weights)
             daily_weights = reg_data.get("daily_weights", {})
-            metrics = reg_data.get("latest_metrics") or _empty_metrics_dict()
+            metrics = _normalize_metrics_dict(reg_data.get("latest_metrics"))
             obs_source_msg = reg_data.get("obs_source", f"지점 {stn_info['stn']} (배치 기록)")
             obs_summary = reg_data.get("obs_summary", {})
             eval_mode_msg = reg_data.get("eval_mode", "📸 배치 정석 채점")
@@ -3123,9 +3175,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         else:
             daily_weights, metrics = {}, _empty_metrics_dict()
 
-        for k in MODELS.keys():
-            if k not in metrics:
-                metrics[k] = _empty_metrics_dict()[k]
+        metrics = _normalize_metrics_dict(metrics)
 
         obs_summary = {}
         obs_wet_hours = 0
@@ -4150,6 +4200,38 @@ def run_self_tests():
     # 7) best_match 키의 공식 모델 격리 확인
     _check("Open-Meteo best_match 공식 모델 격리", EMERGENCY_BEST_MATCH_KEY not in MODELS)
 
+    legacy_metrics_sample = {
+        "ecmwf_ifs025": {
+            "scored": True, "eval_hours": 18, "has_wind": True, "prob_mode": "자체확률",
+            "temp_mae": 1.0, "temp_bias": 0.0, "rain_mae": 0.2, "prob_brier": 0.1, "wind_mae": 0.8
+        },
+        "kimg": {
+            "scored": False, "eval_hours": 0, "has_wind": False, "prob_mode": "-",
+            "temp_mae": 0.0, "temp_bias": 0.0, "rain_mae": 0.0, "prob_brier": 0.0,
+            "wind_mae": 0.0, "wind_bias": 0.0
+        }
+    }
+    normalized_legacy = _normalize_metrics_dict(legacy_metrics_sample)
+    _check(
+        "구버전 저장지표의 누락 KIMR·KIML 기본값 보완",
+        all(k in normalized_legacy for k in MODELS)
+        and not normalized_legacy["kimr"]["scored"]
+        and not normalized_legacy["kiml"]["scored"]
+        and _format_wind_metric(normalized_legacy["kimr"], "kimr") == "중립(KIM 계열·풍속 미수신)"
+        and _format_wind_metric(normalized_legacy["ecmwf_ifs025"], "ecmwf_ifs025") == "±0.8m/s"
+    )
+    partial_wind_metrics = _normalize_metrics_dict({
+        "ecmwf_ifs025": {
+            "scored": True, "eval_hours": 18, "has_wind": True, "prob_mode": "자체확률",
+            "temp_mae": 1.0, "temp_bias": 0.0, "rain_mae": 0.2, "prob_brier": 0.1
+        }
+    })
+    _check(
+        "풍속 MAE 누락 시 KeyError·0.0m/s 오표시 방지",
+        not partial_wind_metrics["ecmwf_ifs025"]["has_wind"]
+        and _format_wind_metric(partial_wind_metrics["ecmwf_ifs025"], "ecmwf_ifs025") == "중립(L2/L3)"
+    )
+
     # 7-A) KIM 3종 합계 7% 최초 편입 및 비-KIM 상대비율 보존.
     seed_test=_seed_kim_family_weight_map({"ecmwf_ifs025":60.0,"gfs_seamless":40.0},MODELS.keys())
     _check("KIM 3종 합계 7% 최초 편입 및 기존 비율 보존",abs(sum(seed_test.values())-100.0)<1e-6 and abs(sum(seed_test[k] for k in ("kimr","kimg","kiml"))-7.0)<1e-6 and seed_test["kimr"]==2.33 and seed_test["kimg"]==2.34 and seed_test["kiml"]==2.33 and abs(seed_test["ecmwf_ifs025"]/seed_test["gfs_seamless"]-1.5)<0.01,str(seed_test))
@@ -4795,7 +4877,7 @@ with tab_forecast:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
             st_lbl = f"✅ 채점({me.get('eval_hours',0)}h·{p_src})" if is_scored else "⏸️ 제외(가중치 동결)"
-            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIM 계열·풍속 미수신)" if mc in ("kimr", "kimg", "kiml") else "중립(L2/L3)")
+            w_txt = _format_wind_metric(me, mc)
             score_rows.append({
                 "순위": f"{rk}위",
                 "기상 모델(예보범위)": m_lbl,
