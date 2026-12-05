@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only diagnostic for KIMR/KIML candidate variables and selected KIMG retries."""
+# Re-run after operator review of the KMA APIHub credential.
 import json
 import math
 import os
