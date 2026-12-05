@@ -1,0 +1,32 @@
+name: KIM Regional NC Rain Regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.py"
+      - ".github/workflows/kim_regional_rain_regression.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check requests pandas numpy
+      - name: Compile application
+        run: python -m py_compile app.py
+      - name: Run deterministic ensemble and KIM regression tests
+        run: PYTHONUNBUFFERED=1 python -u app.py --self-test
