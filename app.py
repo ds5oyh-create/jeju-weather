@@ -743,6 +743,9 @@ def save_forecast_snapshot(region_name, today_date, now_kst, df_mod, active_mode
                 "pr": _to_json_list(df_win[cols[2]]), "w": _to_json_list(df_win[cols[3]]),
                 "ps": ps_map.get(mc, "강수환산")
             }
+            for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                if extra_col in df_win.columns:
+                    model_payload[mc][extra_key] = _to_json_list(df_win[extra_col])
     if not model_payload:
         return False
 
@@ -778,6 +781,9 @@ def load_snapshot_for_date(region_name, target_date):
                 cols[f"precipitation_{mc}"] = pd.to_numeric(md["p"], errors='coerce')
                 cols[f"precipitation_probability_{mc}"] = pd.to_numeric(md["pr"], errors='coerce')
                 cols[f"wind_speed_10m_{mc}"] = pd.to_numeric(md["w"], errors='coerce')
+                for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                    if extra_key in md:
+                        cols[extra_col] = pd.to_numeric(md[extra_key], errors="coerce")
                 ps_map[mc] = md.get("ps", "미기록")
             df_y = pd.DataFrame(cols, index=idx)
             df_y = df_y[(df_y.index >= y_start) & (df_y.index <= y_end)]
@@ -2433,9 +2439,11 @@ def write_audit_log(region, eval_date, status, eval_mode, obs_source, scored_cnt
 def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thresholds):
     """기온·풍속·강수확률·강수량 가중합을 변수별로 독립 계산 (한 변수 결측 시 타 변수 손실 차단)"""
     ens_t, ens_p, ens_r, ens_w = [], [], [], []
+    ens_sd, ens_sf, ens_sp = [], [], []
     rain_yes_list, rain_tot_list, yes_w_ratio_list, consensus_list, action_tag_list, act_cnt = [], [], [], [], [], []
     for _, row in df_mod.iterrows():
         t_sum = t_wsum = p_sum = p_wsum = r_sum = r_wsum = w_sum = w_wsum = 0.0
+        sd_sum = sd_wsum = sf_sum = sf_wsum = sp_sum = sp_wsum = 0.0
         cnt = rain_yes = rain_tot = 0
         rain_yes_w = rain_tot_w = 0.0
         for m_code in model_keys:
@@ -2448,6 +2456,9 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
             raw_w = row.get(f"wind_speed_10m_{m_code}", np.nan)
             raw_p = row.get(f"precipitation_probability_{m_code}", np.nan)
             raw_r = row.get(f"precipitation_{m_code}", np.nan)
+            raw_sd = row.get(f"snow_depth_cm_{m_code}", np.nan)
+            raw_sf = row.get(f"snowfall_mm_h_{m_code}", np.nan)
+            raw_sp = row.get(f"snowfall_probability_{m_code}", np.nan)
 
             has_any = False
             if pd.notnull(raw_t):
@@ -2458,6 +2469,9 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
                 p_sum += float(raw_p) * w; p_wsum += w; has_any = True
             if pd.notnull(raw_r):
                 r_sum += float(raw_r) * w; r_wsum += w; has_any = True
+            if pd.notnull(raw_sd): sd_sum += float(raw_sd) * w; sd_wsum += w
+            if pd.notnull(raw_sf): sf_sum += float(raw_sf) * w; sf_wsum += w
+            if pd.notnull(raw_sp): sp_sum += float(raw_sp) * w; sp_wsum += w
             if pd.notnull(raw_p) or pd.notnull(raw_r):
                 rain_tot += 1
                 rain_tot_w += w
@@ -2474,6 +2488,9 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
         yr_w = (rain_yes_w / rain_tot_w) if rain_tot_w > 0 else np.nan
 
         ens_t.append(et); ens_p.append(ep); ens_r.append(er); ens_w.append(ew)
+        ens_sd.append(sd_sum / sd_wsum if sd_wsum > 0 else np.nan)
+        ens_sf.append(sf_sum / sf_wsum if sf_wsum > 0 else np.nan)
+        ens_sp.append(sp_sum / sp_wsum if sp_wsum > 0 else np.nan)
         rain_yes_list.append(rain_yes); rain_tot_list.append(rain_tot)
         yes_w_ratio_list.append(yr_w)
         consensus_list.append(max(yr_w, 1.0 - yr_w) * 100.0 if pd.notnull(yr_w) else np.nan)
@@ -2486,6 +2503,7 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
     out = df_mod.copy()
     out['Ensemble_Temp'], out['Ensemble_Prob'], out['Ensemble_Rain'] = ens_t, ens_p, ens_r
     out['Ensemble_Wind'], out['Active_Models'] = ens_w, act_cnt
+    out["Snow_Depth_cm"], out["Snowfall_mm_h"], out["Snowfall_Prob"] = ens_sd, ens_sf, ens_sp
     out['Rain_Yes_Models'], out['Rain_Total_Models'] = rain_yes_list, rain_tot_list
     out['Rain_Yes_Weight_Ratio'] = yes_w_ratio_list
     out['Rain_Consensus'], out['Action_Tag'] = consensus_list, action_tag_list
