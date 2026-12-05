@@ -146,7 +146,7 @@ def main():
         "total": len(report["results"]),
     }
 
-        with open("kimg_ensemble_probe.json", "w", encoding="utf-8") as f:
+    with open("kimg_ensemble_probe.json", "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print("SUMMARY " + json.dumps(report["summary"], ensure_ascii=False), flush=True)
     if report["summary"]["passed"] == 0:
