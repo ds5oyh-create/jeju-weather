@@ -161,18 +161,22 @@ def probe_kim(session, report):
                     body = response.text or ""
                     valid_rows = []
                     for line in body.splitlines():
-                        fields = line.strip().split()
-                        if len(fields) < 6 or fields[0].startswith("#"):
+                        # Standard KIM point rows are: tmfc tmef [integer metadata...]
+                        # value name/unit. Match the same layout used by the
+                        # validated precipitation probe; do not interpret the
+                        # valid-time field as a forecast lead.
+                        match = re.match(
+                            r"^\s*(\d{10})\s+(\d{10})\s+\d+\s+\d+\s+([-+0-9.eE]+)\s+(.+?)\s*$",
+                            line,
+                        )
+                        if not match or line.lstrip().startswith("#"):
                             continue
                         try:
-                            row_cycle = fields[0]
-                            lead = int(fields[1])
-                            valid_time = fields[2]
-                            grid_lon, grid_lat, value = map(float, fields[3:6])
+                            row_cycle, valid_time = match.group(1), match.group(2)
+                            value = float(match.group(3))
                         except (ValueError, OverflowError):
                             continue
                         if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
-                            and lead >= 0 and -180 <= grid_lon <= 180 and -90 <= grid_lat <= 90
                             and abs(value) < 1.0e19):
                             valid_rows.append(value)
                     attempt = {
