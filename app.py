@@ -3857,6 +3857,9 @@ def run_self_tests():
     }
     snow_df_test = _kimg_build_hourly({}, snow_rows)
     _check("KIMG 강설량·기온 기반 강설환산과 적설깊이 변환", snow_df_test is not None and abs(snow_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_df_test["snowfall_probability_kimg"].iloc[0] == 65.0, f"depth={snow_df_test['snow_depth_cm_kimg'].iloc[0] if snow_df_test is not None else None}, rate={snow_df_test['snowfall_mm_h_kimg'].iloc[0] if snow_df_test is not None else None}, prob={snow_df_test['snowfall_probability_kimg'].iloc[0] if snow_df_test is not None else None}")
+    snow_only_rows = {k: v for k, v in snow_rows.items() if k != "t2m"}
+    snow_only_df_test = _kimg_build_hourly({}, snow_only_rows)
+    _check("KIMG 기온 결측이어도 적설깊이·강설량은 독립 표시", snow_only_df_test is not None and snow_only_df_test["temperature_2m_kimg"].isna().all() and abs(snow_only_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_only_df_test["snowfall_mm_h_kimg"].notna().sum() >= 12 and snow_only_df_test["snowfall_probability_kimg"].isna().all())
     dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
         df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
     )
