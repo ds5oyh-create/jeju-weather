@@ -145,10 +145,39 @@ def main():
         "failed": sum(1 for x in report["results"] if x["status"] != "PASS"),
         "total": len(report["results"]),
     }
+
+    # 같은 실응답을 앱의 실제 KIMG 변환기로 통과시켜 UTC→KST 정렬과 적설 결측 처리를 검증한다.
+    import app as app_module
+    integration_ok = 0
+    for station in STATIONS:
+        rows_by_var = {
+            item["variable"]: item.get("rows", [])
+            for item in report["results"] if item.get("name") == station["name"]
+        }
+        hourly = app_module._kimg_build_hourly(station, rows_by_var)
+        if hourly is None:
+            print(f"APP_TRANSFORM {station['name']} NO_CORE_DATA", flush=True)
+            continue
+        first_utc = datetime.strptime(rows_by_var["t2m"][0]["valid_time"], "%Y%m%d%H")
+        kst_aligned = hourly.index[0] == first_utc + timedelta(hours=9)
+        rain_ok = hourly["precipitation_kimg"].notna().sum() >= 12
+        snow_present = "snowc_acc" in rows_by_var and "snowl_acc" in rows_by_var
+        snow_missing_is_nan = snow_present or hourly["snowfall_probability_kimg"].isna().all()
+        ok = kst_aligned and rain_ok and snow_missing_is_nan
+        integration_ok += int(ok)
+        print(json.dumps({
+            "APP_TRANSFORM": station["name"], "hours": len(hourly),
+            "KST_alignment": kst_aligned, "rain_valid_hours": int(hourly["precipitation_kimg"].notna().sum()),
+            "snow_fields_present": snow_present,
+            "snow_probability_valid_hours": int(hourly["snowfall_probability_kimg"].notna().sum()),
+            "status": "PASS" if ok else "FAIL"
+        }, ensure_ascii=False), flush=True)
+    report["app_transform_passed"] = integration_ok
     with open("kimg_ensemble_probe.json", "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    print("SUMMARY " + json.dumps(report["summary"], ensure_ascii=False), flush=True)
-    if report["summary"]["passed"] == 0:
+    print("SUMMARY " + json.dumps(report["summary"], ensure_ascii=False) +
+          f" | APP_TRANSFORM {integration_ok}/{len(STATIONS)}", flush=True)
+    if report["summary"]["passed"] == 0 or integration_ok == 0:
         raise SystemExit(1)
 
 
