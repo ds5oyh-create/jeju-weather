@@ -35,13 +35,13 @@ def main():
     session = requests.Session()
     session.headers.update({"User-Agent": "JejuWeather-KIM-Standard-Precip-Probe/1.0"})
     report = {
-        "purpose": "Raw standardized NC precipitation response layout and observed-event alignment only",
+        "purpose": "One-hour observed-rain event probe; compare direct values with adjacent-lead differences",
         "endpoint": ENDPOINT,
         "created_utc": now.isoformat(),
         "models": MODELS,
         "events": [],
         "responses": [],
-        "interpretation": "Raw data probe only. No accumulation/reset rule or hourly rainfall is certified.",
+        "interpretation": "Read-only comparison of direct forecast values versus one-hour adjacent-lead differences; no cumulative totals are published or used in production.",
     }
     events = []
     # 10 days, one request per station; KMA ASOS returns the full requested range.
@@ -66,7 +66,7 @@ def main():
                 rn, ir = float(f[15]), int(float(f[44]))
             except (ValueError, IndexError, OverflowError):
                 continue
-            if ir not in (1, 2) or not (0.1 <= rn < 1.0e19):
+            if ir not in (1, 4) or not (0.1 <= rn < 1.0e19):
                 continue
             valid_utc = stamp.astimezone(timezone.utc)
             # Only observations with an available forecast lead in the most recent 5 days.
@@ -80,7 +80,7 @@ def main():
                 "cycle_utc": cycle.strftime("%Y%m%d%H"),
                 "valid_utc": valid_utc.strftime("%Y%m%d%H"),
                 "lead_hour": lead, "rn_mm": round(rn, 3),
-                "asos_interval_hours": 3 if stamp.month in (11, 12, 1, 2, 3) else 1,
+                "asos_interval_hours": 1,
                 "ir": ir,
             })
         time.sleep(0.15)
@@ -110,7 +110,58 @@ def main():
         print("SELECTED_ASOS_EVENT " + json.dumps(e, ensure_ascii=False))
     if not chosen_events:
         print("RESULT: NO_RECENT_POSITIVE_RAIN_EVENT; no KIM requests made.")
-        Path("kim_standard_precip_probe.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Compare the raw value at the observed hour with the adjacent-lead difference.
+    # The lower MAE helps identify whether the field is hourly or cycle-accumulated.
+    comparisons = []
+    for event in chosen_events:
+        for model in MODELS:
+            rows = [r for r in report["responses"]
+                    if r["model"] == model["group"]
+                    and r["event"]["station_id"] == event["station_id"]
+                    and r["event"]["cycle_utc"] == event["cycle_utc"]]
+            by_lead = {}
+            for row in rows:
+                if row.get("status") != "response":
+                    continue
+                data_line = next((line for line in row.get("raw_lines", [])
+                                  if re.match(r"^\\d{10}\\s", line)), None)
+                if not data_line:
+                    continue
+                fields = data_line.split()
+                try:
+                    by_lead[row["requested_lead_hour"]] = float(fields[4])
+                except (ValueError, IndexError):
+                    continue
+            target = by_lead.get(event["lead_hour"])
+            previous = by_lead.get(max(0, event["lead_hour"] - 1))
+            comparisons.append({
+                "model": model["group"], "station": event["station"],
+                "cycle_utc": event["cycle_utc"], "valid_utc": event["valid_utc"],
+                "observed_hourly_rn_mm": event["rn_mm"],
+                "target_raw_value_mm": target,
+                "previous_raw_value_mm": previous,
+                "one_hour_difference_mm": (
+                    round(target - previous, 4)
+                    if target is not None and previous is not None else None
+                ),
+            })
+    report["hourly_comparisons"] = comparisons
+    report["interpretation"] = (
+        "Positive observed-rain cases only. Compare direct target values with "
+        "one-hour adjacent-lead differences. No cumulative totals are emitted "
+        "or used in production; dry-case false alarms are not evaluated."
+    )
+    for model in MODELS:
+        rows = [x for x in comparisons if x["model"] == model["group"]]
+        direct = [abs(x["target_raw_value_mm"] - x["observed_hourly_rn_mm"])
+                  for x in rows if x["target_raw_value_mm"] is not None]
+        delta = [abs(x["one_hour_difference_mm"] - x["observed_hourly_rn_mm"])
+                 for x in rows if x["one_hour_difference_mm"] is not None]
+        print(f'{model["group"]} direct-value MAE: {sum(direct)/len(direct):.3f} mm (n={len(direct)})'
+              if direct else f'{model["group"]} direct-value MAE: no paired samples')
+        print(f'{model["group"]} one-hour-difference MAE: {sum(delta)/len(delta):.3f} mm (n={len(delta)})'
+              if delta else f'{model["group"]} one-hour-difference MAE: no paired samples')
+    Path("kim_standard_precip_probe.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         return 0
 
     # Request each selected event's valid lead and the preceding ASOS interval boundary.
@@ -118,7 +169,7 @@ def main():
     request_count = 0
     for event in chosen_events:
         st = next(x for x in STATIONS if x["stn"] == event["station_id"])
-        interval = event["asos_interval_hours"]
+        interval = 1
         leads = sorted({event["lead_hour"], max(0, event["lead_hour"] - interval)})
         for model in MODELS:
             for lead in leads:
