@@ -60,7 +60,7 @@ def parse_rows(body, cycle):
 
 def candidate_cycles():
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    latest = now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6)
+    latest = now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6) - timedelta(hours=6)
     return [(latest - timedelta(hours=6 * i)).strftime("%Y%m%d%H") for i in range(3)]
 
 
