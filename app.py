@@ -905,6 +905,16 @@ def _kimg_candidate_cycle():
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     return (now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6)).strftime("%Y%m%d%H")
 
+def _kimg_valid_numeric(value):
+    # 선택 변수(t2m Kelvin, 누적강수, 적설깊이·누적강설)는 모두 물리적으로 음수가 아니다.
+    # KMA 계열 응답의 -999 계열 결측 sentinel을 0으로 바꾸지 않고 제외한다.
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return bool(np.isfinite(value) and 0.0 <= value < 1.0e19)
+
+
 def _kimg_parse_rows(body, cycle):
     rows = []
     for line in (body or "").splitlines():
@@ -918,7 +928,7 @@ def _kimg_parse_rows(body, cycle):
             continue
         if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
                 and lead >= 0 and np.isfinite(lon) and np.isfinite(lat)
-                and np.isfinite(value) and abs(value) < 1.0e19):
+                and _kimg_valid_numeric(value)):
             rows.append({"cycle": row_cycle, "lead": lead, "valid_time": valid_time,
                          "lon": lon, "lat": lat, "value": value})
     return sorted(rows, key=lambda x: x["lead"])
@@ -3907,6 +3917,7 @@ def run_self_tests():
     }
     kimg_df_test = _kimg_build_hourly({}, kimg_rows)
     _check("KIMG UTC 시각의 KST 변환 및 적설 미수신 NaN 유지", kimg_df_test is not None and kimg_df_test.index[0] == pd.Timestamp("2026-12-01 09:00:00") and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
+    _check("KIMG 음수 결측 sentinel 제외", not _kimg_valid_numeric(-999.0) and not _kimg_valid_numeric(-9999.0) and _kimg_valid_numeric(0.0) and _kimg_valid_numeric(273.15))
     snow_rows = {
         "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 270.0} for i in range(17)],
         "snowd": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.2} for i in range(17)],
