@@ -20,7 +20,7 @@ concurrency:
 jobs:
   update-weights:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: 1. 저장소 코드 불러오기
         uses: actions/checkout@v4
