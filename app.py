@@ -1165,6 +1165,7 @@ def _kim_regional_fetch_standard_rain(model_key,station,cycle):
   last_error=""
   for attempt in range(2):
    try:
+    _kma_rate_wait(0.20)  # 표준화 NC 지점 API 요청 속도 제한(초당 최대 5회)
     response=_get_kma_session().get(_KIM_REGIONAL_STANDARD_ENDPOINT,params=params,timeout=(8,35))
     body=response.text or ""
     if response.status_code==200:
@@ -4750,7 +4751,7 @@ with tab_forecast:
             active_count = len(res.get("active_models", {}))
             nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
             kimg_badge = ("KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else ("KIMG 눈자료 별도표시" if res.get("kimg_snow_available") else "KIMG 캐시 미수신"))
-            kim_regional_badge = "KIMR·KIML 기온전용" if any(k in res.get("active_models", {}) for k in ("kimr","kiml")) else "KIMR·KIML 미수신"
+            kim_regional_badge = "KIMR·KIML 기온·강수(변수별)" if any(k in res.get("active_models", {}) for k in ("kimr","kiml")) else "KIMR·KIML 미수신"
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
                 f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge} · {kim_regional_badge}) | ⏱️ 총 {tm['total']:.2f}s"
