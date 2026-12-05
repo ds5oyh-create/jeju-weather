@@ -1,0 +1,30 @@
+name: KIM Family Ensemble Integration Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.py"
+      - ".github/workflows/kim_family_integration_test.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app-self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3" "pandas>=2.2,<4" "numpy>=1.26,<3"
+      - name: Compile application
+        run: python -m py_compile app.py
+      - name: Run application regression tests
+        run: PYTHONUNBUFFERED=1 python -u app.py --self-test
