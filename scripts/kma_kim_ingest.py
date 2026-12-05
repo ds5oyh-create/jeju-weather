@@ -67,10 +67,19 @@ def parse_rows(body, tmfc):
         })
     return rows
 
+MAX_CYCLE_ATTEMPTS = 2
+REQUEST_TIMEOUT = (5, 15)
+REQUEST_PAUSE_SECONDS = 0.15
+
+
 def candidate_cycles():
+    """Check only the latest and one previous 6-hour cycle; avoid long stale-cycle scans."""
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     latest = now.replace(hour=(now.hour // 6) * 6)
-    return [(latest - timedelta(hours=6*i)).strftime("%Y%m%d%H") for i in range(9)]
+    return [
+        (latest - timedelta(hours=6*i)).strftime("%Y%m%d%H")
+        for i in range(MAX_CYCLE_ATTEMPTS)
+    ]
 
 def main():
     key = os.environ.get("KMA_AUTH_KEY", "").strip()
@@ -98,7 +107,7 @@ def main():
                     "authKey": key,
                 }
                 try:
-                    response = session.get(ENDPOINT, params=params, timeout=(8, 35))
+                    response = session.get(ENDPOINT, params=params, timeout=REQUEST_TIMEOUT)
                     if response.status_code != 200:
                         print(f'  {model["id"]}/{station["name"]}: HTTP {response.status_code}')
                         continue
@@ -124,11 +133,19 @@ def main():
                     print(f'  {model["id"]}/{station["name"]}: PASS ({len(rows)} rows, grid {nearest:.1f} km)')
                 except requests.RequestException as exc:
                     print(f'  {model["id"]}/{station["name"]}: {type(exc).__name__}')
-                time.sleep(0.25)
+                time.sleep(REQUEST_PAUSE_SECONDS)
         attempts.append({"tmfc": tmfc, "successful_model_station_pairs": success_pairs})
         if success_pairs:
             chosen_cycle, collected = tmfc, cycle_data
             break
+
+    total = sum(len(v) for v in collected.values())
+    if total == 0:
+        print(
+            "KIM INGEST WARNING: no valid model/station data in the "
+            f"{len(attempts)} allowed cycle(s); preserving the previous latest archive."
+        )
+        return 0
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     now_kst = datetime.now(KST).isoformat(timespec="seconds")
@@ -151,7 +168,6 @@ def main():
     dated_tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     dated_tmp.replace(dated_path)
 
-    total = sum(len(v) for v in collected.values())
     print(f"KIM INGEST SUMMARY: issue={chosen_cycle or 'none'}, model-station pairs={total}")
     print(f"Saved: {latest_path}")
     # No valid response should be visible in the Actions log, but must not break the established daily job.
