@@ -975,12 +975,19 @@ def prefetch_kimg_jeju_cache(auth_key=None):
         st_name = st["name"]
         rows_by_var = {}
         for var in _KIMG_VARIABLES:
-            rows, err = _kimg_fetch_variable(st, var, cycle, session)
+            try:
+                rows, err = _kimg_fetch_variable(st, var, cycle, session)
+            except Exception as exc:
+                rows, err = [], f"{type(exc).__name__}: {str(exc)[:100]}"
             if rows:
                 rows_by_var[var] = rows
             else:
                 failures.append(f"{st_name}/{var}:{err}")
-        hourly = _kimg_build_hourly(st, rows_by_var)
+        try:
+            hourly = _kimg_build_hourly(st, rows_by_var)
+        except Exception as exc:
+            failures.append(f"{st_name}/변환:{type(exc).__name__}:{str(exc)[:100]}")
+            hourly = None
         if hourly is None:
             continue
         stations_payload[st_name] = {
