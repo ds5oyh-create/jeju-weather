@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.11 기본 설정]
+# [0. 시크릿 로더 및 v9.15 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.13"
+APP_VERSION = "v9.15"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -48,7 +48,7 @@ MIN_EVAL_HOURS = 12
 DAILY_SCORE_FLOOR, DAILY_SCORE_CAP = 2.0, 25.0
 FINAL_WEIGHT_FLOOR, FINAL_WEIGHT_CAP = 2.0, 30.0
 WEIGHT_RULE_VERSION = "V8_SNAPSHOT_FAIR_90_5"  # 기존 가중치 장부 보존
-WEIGHT_SOURCE_VERSION = "v9.11_snapshot_only"
+WEIGHT_SOURCE_VERSION = "v9.12_kimg_pilot_2pct_seed"
 AWS_CACHE_SCHEMA = "kma63_authoritative_v2"
 BATCH_SCHEDULE_LABEL = "매일 KST 06:42"
 BATCH_STALE_ALERT_HOURS = 26.0
@@ -129,6 +129,7 @@ AWS_STATIONS_CACHE_FILE = os.path.join(SAVE_DIR, "jeju_aws_stations_cache.json")
 NASA_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "nasa_latest_cache.json")
 NASA_DIAG_FILE = os.path.join(SAVE_DIR, "nasa_diagnostics_v9.json")
 BATCH_HEALTH_FILE = os.path.join(SAVE_DIR, "batch_health_report_v9.json")
+KIMG_LATEST_CACHE_FILE = os.path.join(SAVE_DIR, "kimg_latest_cache_v1.json")
 
 # ==========================================
 # [0-A. Streamlit 캐시 리소스 영속 상태 (RLock · rerun 초기화 방지 · CLI 무의존)]
@@ -321,7 +322,8 @@ MODELS = {
     "jma_seamless":         {"name": "일본(JMA 통합)",   "org": "JMA(일본)",      "res": "5~20km"},
     "cma_grapes_global":    {"name": "중국(CMA GRAPES)", "org": "CMA(중국)",      "res": "13km"},
     "meteofrance_seamless": {"name": "프랑스(ARPEGE)",   "org": "Météo-France",   "res": "25km"},
-    "gem_seamless":         {"name": "캐나다(CMC GEM)",  "org": "CMC(캐나다)",    "res": "15km"}
+    "gem_seamless":         {"name": "캐나다(CMC GEM)",  "org": "CMC(캐나다)",    "res": "15km"},
+    "kimg":                 {"name": "한국(KIM 글로벌)", "org": "기상청",         "res": "12km"}
 }
 
 def _is_jeju_coords(lat, lon):
@@ -708,23 +710,43 @@ def save_forecast_snapshot(region_name, today_date, now_kst, df_mod, active_mode
     if region_name in snap_db:
         entry = snap_db[region_name]
         existing_models = entry.get("models", {})
-        if "nasa_geos_fp" in valid_models and "nasa_geos_fp" not in existing_models:
-            nasa_cols = [
-                "temperature_2m_nasa_geos_fp", "precipitation_nasa_geos_fp",
-                "precipitation_probability_nasa_geos_fp", "wind_speed_10m_nasa_geos_fp"
+        added_any = False
+        for mc in ("nasa_geos_fp", "kimg"):
+            if mc not in valid_models or mc in existing_models:
+                continue
+            cols = [
+                f"temperature_2m_{mc}", f"precipitation_{mc}",
+                f"precipitation_probability_{mc}", f"wind_speed_10m_{mc}"
             ]
-            if all(c in df_mod.columns for c in nasa_cols):
-                target_idx = pd.to_datetime(entry["times"])
-                df_n = df_mod[nasa_cols].reindex(target_idx)
-                if df_n["temperature_2m_nasa_geos_fp"].notna().sum() >= MIN_EVAL_HOURS:
-                    existing_models["nasa_geos_fp"] = {
-                        "t": _to_json_list(df_n[nasa_cols[0]]), "p": _to_json_list(df_n[nasa_cols[1]]),
-                        "pr": _to_json_list(df_n[nasa_cols[2]]), "w": _to_json_list(df_n[nasa_cols[3]]),
-                        "ps": ps_map.get("nasa_geos_fp", "강수환산")
-                    }
-                    entry["models"] = existing_models
-                    _save_json_atomic(snap_path, snap_db, compact=True)
-                    return True
+            if not all(c in df_mod.columns for c in cols):
+                continue
+            target_idx = pd.to_datetime(entry["times"])
+            df_m = df_mod[cols].reindex(target_idx)
+            if mc == "nasa_geos_fp":
+                enough = df_m[cols[0]].notna().sum() >= MIN_EVAL_HOURS
+            else:
+                snow_cols = [f"snow_depth_cm_{mc}", f"snowfall_mm_h_{mc}", f"snowfall_probability_{mc}"]
+                enough = any(df_m[c].notna().sum() >= MIN_EVAL_HOURS for c in cols[:3])
+                for c in snow_cols:
+                    if c in df_mod.columns:
+                        enough = enough or df_mod[c].reindex(target_idx).notna().sum() >= MIN_EVAL_HOURS
+            if not enough:
+                continue
+            model_data = {
+                "t": _to_json_list(df_m[cols[0]]), "p": _to_json_list(df_m[cols[1]]),
+                "pr": _to_json_list(df_m[cols[2]]), "w": _to_json_list(df_m[cols[3]]),
+                "ps": ps_map.get(mc, "강수환산")
+            }
+            if mc == "kimg":
+                for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                    if extra_col in df_mod.columns:
+                        model_data[extra_key] = _to_json_list(df_mod[extra_col].reindex(target_idx))
+            existing_models[mc] = model_data
+            added_any = True
+        if added_any:
+            entry["models"] = existing_models
+            _save_json_atomic(snap_path, snap_db, compact=True)
+            return True
         return False
 
     start_ts = pd.Timestamp(today_date)
@@ -741,6 +763,9 @@ def save_forecast_snapshot(region_name, today_date, now_kst, df_mod, active_mode
                 "pr": _to_json_list(df_win[cols[2]]), "w": _to_json_list(df_win[cols[3]]),
                 "ps": ps_map.get(mc, "강수환산")
             }
+            for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                if extra_col in df_win.columns:
+                    model_payload[mc][extra_key] = _to_json_list(df_win[extra_col])
     if not model_payload:
         return False
 
@@ -776,6 +801,9 @@ def load_snapshot_for_date(region_name, target_date):
                 cols[f"precipitation_{mc}"] = pd.to_numeric(md["p"], errors='coerce')
                 cols[f"precipitation_probability_{mc}"] = pd.to_numeric(md["pr"], errors='coerce')
                 cols[f"wind_speed_10m_{mc}"] = pd.to_numeric(md["w"], errors='coerce')
+                for extra_key, extra_col in (("sd", f"snow_depth_cm_{mc}"), ("sf", f"snowfall_mm_h_{mc}"), ("sp", f"snowfall_probability_{mc}")):
+                    if extra_key in md:
+                        cols[extra_col] = pd.to_numeric(md[extra_key], errors="coerce")
                 ps_map[mc] = md.get("ps", "미기록")
             df_y = pd.DataFrame(cols, index=idx)
             df_y = df_y[(df_y.index >= y_start) & (df_y.index <= y_end)]
@@ -843,6 +871,244 @@ def _parse_open_meteo_hourly(res_json, req_models, now_kst):
             loaded[mc] = prob_info
             max_hours[mc] = valid_h
     return df_out, loaded, max_hours
+
+
+# ==========================================
+# [2-A. KIMG 글로벌 모델 배치 수집·캐시 (기온·강수 핵심 / 적설 선택)]
+# ==========================================
+def _estimate_snowfall_probability(rate_mm_h, temp_c):
+    """결정론적 강설 수분량과 기온으로 만든 설명용 환산치(공식 확률 아님)."""
+    try:
+        rate = float(rate_mm_h)
+        temp = float(temp_c)
+    except (TypeError, ValueError):
+        return np.nan
+    if not np.isfinite(rate) or not np.isfinite(temp):
+        return np.nan
+    if temp > 2.0 or rate < 0.03:
+        return 0.0
+    if rate >= 1.0:
+        return 95.0
+    if rate >= 0.3:
+        return 85.0
+    if rate >= 0.1:
+        return 65.0
+    return 40.0
+
+
+_KIMG_ENDPOINT = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
+_KIMG_VARIABLES = ("t2m", "prec_acc", "snowd", "snowc_acc", "snowl_acc")
+_KIMG_CACHE_MEM = None
+_KIMG_CACHE_MTIME = None
+
+def _kimg_candidate_cycle():
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return (now.replace(hour=(now.hour // 6) * 6) - timedelta(hours=6)).strftime("%Y%m%d%H")
+
+def _kimg_valid_numeric(value):
+    # 선택 변수(t2m Kelvin, 누적강수, 적설깊이·누적강설)는 모두 물리적으로 음수가 아니다.
+    # KMA 계열 응답의 -999 계열 결측 sentinel을 0으로 바꾸지 않고 제외한다.
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return bool(np.isfinite(value) and 0.0 <= value < 1.0e19)
+
+
+def _kimg_accumulation_rate(series):
+    """누적값의 실제 시간차로 시간당 변화량을 계산해 결측 행에서 과대계산하지 않는다."""
+    series = pd.to_numeric(series, errors="coerce").sort_index()
+    delta_hours = series.index.to_series().diff().dt.total_seconds() / 3600.0
+    rate = series.diff().clip(lower=0.0).div(delta_hours.where(delta_hours > 0)).shift(-1)
+    rate.index = series.index
+    return rate
+
+
+def _kimg_parse_rows(body, cycle):
+    rows = []
+    for line in (body or "").splitlines():
+        fields = line.split()
+        if len(fields) < 6:
+            continue
+        try:
+            row_cycle, lead, valid_time = fields[0], int(fields[1]), fields[2]
+            lon, lat, value = map(float, fields[3:6])
+        except (ValueError, OverflowError):
+            continue
+        if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
+                and lead >= 0 and np.isfinite(lon) and np.isfinite(lat)
+                and _kimg_valid_numeric(value)):
+            rows.append({"cycle": row_cycle, "lead": lead, "valid_time": valid_time,
+                         "lon": lon, "lat": lat, "value": value})
+    return sorted(rows, key=lambda x: x["lead"])
+
+def _kimg_fetch_variable(station, variable, cycle, session):
+    params = {
+        "group": "KIMG", "data": "U", "vars": variable,
+        "hf1": "0", "hf2": "48", "hf_int": "3",
+        "tmfc": cycle, "lon": f'{station["lon"]:.5f}',
+        "lat": f'{station["lat"]:.5f}', "authKey": KMA_AUTH_KEY
+    }
+    last_error = ""
+    for attempt in range(2):
+        try:
+            response = session.get(_KIMG_ENDPOINT, params=params, timeout=(8, 55))
+            body = response.text or ""
+            rows = _kimg_parse_rows(body, cycle)
+            if response.status_code == 200 and rows:
+                return rows, ""
+            last_error = f"HTTP {response.status_code} / 유효행 {len(rows)}"
+            if re.search(r"variable\s+not\s+found|unknown\s+variable|invalid\s+variable", body, re.I):
+                break
+        except requests.RequestException as exc:
+            last_error = f"{type(exc).__name__}: {str(exc)[:100]}"
+        if attempt == 0:
+            time.sleep(0.6)
+    return [], last_error or "유효 자료 없음"
+
+def _kimg_build_hourly(station, rows_by_var):
+    series_map = {}
+    for var, rows in rows_by_var.items():
+        if not rows:
+            continue
+        # KIMG valid_time is UTC; Open-Meteo and the app index are Asia/Seoul-naive.
+        idx = pd.to_datetime([x["valid_time"] for x in rows], format="%Y%m%d%H") + pd.Timedelta(hours=9)
+        vals = pd.to_numeric([x["value"] for x in rows], errors="coerce")
+        ser = pd.Series(vals, index=idx).sort_index()
+        series_map[var] = ser[~ser.index.duplicated(keep="last")]
+    if not series_map:
+        return None
+    all_times = [ts for ser in series_map.values() for ts in ser.index]
+    hourly_idx = pd.date_range(min(all_times), max(all_times), freq="1h")
+    out = pd.DataFrame(index=hourly_idx)
+    if "t2m" in series_map and len(series_map["t2m"].dropna()) >= 12:
+        out["temperature_2m_kimg"] = series_map["t2m"].reindex(hourly_idx).interpolate(method="time", limit=3, limit_direction="both") - 273.15
+    else:
+        out["temperature_2m_kimg"] = np.nan
+
+    if "prec_acc" in series_map:
+        acc = series_map["prec_acc"].clip(lower=0.0)
+        rate = _kimg_accumulation_rate(acc)
+        out["precipitation_kimg"] = rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=6)).clip(lower=0.0)
+    else:
+        out["precipitation_kimg"] = np.nan
+    out["precipitation_probability_kimg"] = estimate_prob_from_rain(out["precipitation_kimg"])
+
+    if "snowd" in series_map:
+        out["snow_depth_cm_kimg"] = series_map["snowd"].clip(lower=0.0).reindex(hourly_idx).interpolate(method="time", limit=3, limit_direction="both") * 100.0
+    else:
+        out["snow_depth_cm_kimg"] = np.nan
+
+    snow_parts = [series_map[v].clip(lower=0.0) for v in ("snowc_acc", "snowl_acc") if v in series_map]
+    if len(snow_parts) == 2:
+        snow_acc = snow_parts[0].add(snow_parts[1], fill_value=np.nan)
+        snow_rate = _kimg_accumulation_rate(snow_acc)
+        out["snowfall_mm_h_kimg"] = snow_rate.reindex(hourly_idx, method="ffill", tolerance=pd.Timedelta(hours=6)).clip(lower=0.0)
+    else:
+        out["snowfall_mm_h_kimg"] = np.nan
+
+    sf, tt = out["snowfall_mm_h_kimg"], out["temperature_2m_kimg"]
+    snow_prob = pd.Series(np.nan, index=hourly_idx, dtype=float)
+    valid = sf.notna() & tt.notna()
+    snow_prob.loc[valid] = 0.0
+    cold_snow = valid & (tt <= 2.0) & (sf >= 0.03)
+    snow_prob.loc[cold_snow] = np.select(
+        [sf.loc[cold_snow] >= 1.0, sf.loc[cold_snow] >= 0.3,
+         sf.loc[cold_snow] >= 0.1, sf.loc[cold_snow] >= 0.03],
+        [95.0, 85.0, 65.0, 40.0], default=0.0
+    )
+    out["snowfall_probability_kimg"] = snow_prob
+    out["wind_speed_10m_kimg"] = np.nan
+    return out
+
+def prefetch_kimg_jeju_cache(auth_key=None):
+    """매일 배치에서 제주 4개 ASOS 거점만 호출하고 나머지 관측소는 캐시를 공간 매핑한다."""
+    if auth_key:
+        global KMA_AUTH_KEY
+        KMA_AUTH_KEY = str(auth_key).strip()
+    if not KMA_AUTH_KEY:
+        return 0.0, 0, "KMA_AUTH_KEY 미설정"
+    t0 = time.time()
+    cycle = _kimg_candidate_cycle()
+    session = requests.Session()
+    stations_payload, failures = {}, []
+    for st_id, st in ASOS_HUBS.items():
+        st_name = st["name"]
+        rows_by_var = {}
+        for var in _KIMG_VARIABLES:
+            try:
+                rows, err = _kimg_fetch_variable(st, var, cycle, session)
+            except Exception as exc:
+                rows, err = [], f"{type(exc).__name__}: {str(exc)[:100]}"
+            if rows:
+                rows_by_var[var] = rows
+            else:
+                failures.append(f"{st_name}/{var}:{err}")
+        try:
+            hourly = _kimg_build_hourly(st, rows_by_var)
+        except Exception as exc:
+            failures.append(f"{st_name}/변환:{type(exc).__name__}:{str(exc)[:100]}")
+            hourly = None
+        if hourly is None:
+            continue
+        usable_cols = ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+        if not any(hourly[c].notna().sum() >= 12 for c in usable_cols):
+            failures.append(f"{st_name}/유효 예측변수 12시간 미만")
+            continue
+        stations_payload[st_name] = {
+            "lat": st["lat"], "lon": st["lon"],
+            "times": [x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],
+            "data": {col: [None if pd.isna(v) else round(float(v), 4) for v in hourly[col].tolist()] for col in hourly.columns},
+            "variables": sorted(rows_by_var.keys())
+        }
+    if not stations_payload:
+        return time.time() - t0, 0, "KIMG 핵심 기온 자료 없음; 기존 캐시 보존"
+    payload = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+               "cycle": cycle, "stations": stations_payload}
+    _save_json_atomic(KIMG_LATEST_CACHE_FILE, payload, compact=True)
+    global _KIMG_CACHE_MEM, _KIMG_CACHE_MTIME
+    _KIMG_CACHE_MEM = payload
+    _KIMG_CACHE_MTIME = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
+    note = f"{len(stations_payload)}/4 거점 저장, cycle={cycle}, 실패 {len(failures)}건"
+    if failures:
+        note += " (" + " / ".join(failures[:4]) + ")"
+    return time.time() - t0, len(stations_payload), note
+
+def fetch_kimg_cache_for_station(stn_info):
+    global _KIMG_CACHE_MEM, _KIMG_CACHE_MTIME
+    try:
+        cache_mtime = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
+    except OSError:
+        cache_mtime = None
+    if _KIMG_CACHE_MEM is None or cache_mtime != _KIMG_CACHE_MTIME:
+        _KIMG_CACHE_MEM = _load_json_safe(KIMG_LATEST_CACHE_FILE, {})
+        _KIMG_CACHE_MTIME = cache_mtime
+    cache = _KIMG_CACHE_MEM or {}
+    try:
+        created = datetime.fromisoformat(cache.get("created_at", "").replace("Z", "+00:00"))
+        age_h = (datetime.now(timezone.utc) - created).total_seconds() / 3600.0
+    except Exception:
+        return pd.DataFrame(), "KIMG 캐시 시각 확인 불가"
+    if age_h < -1.0 or age_h > 30.0:
+        return pd.DataFrame(), f"KIMG 캐시 만료({age_h:.1f}h)"
+    best_name, best_dist = None, 1e9
+    for st_id, hub in ASOS_HUBS.items():
+        name = hub["name"]
+        dist = calc_distance_km(float(stn_info["lat"]), float(stn_info["lon"]), hub["lat"], hub["lon"])
+        if dist < best_dist:
+            best_name, best_dist = name, dist
+    if best_name is None or best_dist > 25.0:
+        return pd.DataFrame(), f"KIMG 인접 거점 없음({best_dist:.1f}km)"
+    item = cache.get("stations", {}).get(best_name)
+    if not item:
+        return pd.DataFrame(), f"KIMG {best_name} 거점 캐시 없음"
+    try:
+        idx = pd.to_datetime(item["times"])
+        df = pd.DataFrame({col: pd.to_numeric(vals, errors="coerce") for col, vals in item.get("data", {}).items()}, index=idx)
+        return df, f"KIMG {best_name} 거점 매핑({best_dist:.1f}km, {age_h:.1f}h)"
+    except Exception as exc:
+        return pd.DataFrame(), f"KIMG 캐시 파싱 실패({str(exc)[:60]})"
+
 
 def prefetch_open_meteo_batch(station_names, om_keys, past_days, now_kst, chunk_size=8, chunk_delay=1.0):
     t0 = time.time()
@@ -2205,6 +2471,27 @@ def evaluate_4way_fair(df_eval, candidate_models, df_obs, prob_source_map=None):
 
     return project_bounded_simplex(raw_daily, DAILY_SCORE_FLOOR, DAILY_SCORE_CAP, target_sum=100.0), metrics
 
+
+def _seed_kimg_weight_map(weights, all_model_keys=None, kimg_weight=2.0):
+    """기존 모델 상대 비율을 보존하면서 KIMG를 최초 2%로 편입한다."""
+    keys = list(all_model_keys or MODELS.keys())
+    others = [m for m in keys if m != "kimg"]
+    raw = {}
+    for m in others:
+        try:
+            raw[m] = max(0.0, float((weights or {}).get(m, 0.0)))
+        except Exception:
+            raw[m] = 0.0
+    total = sum(raw.values())
+    scaled = ({m: (100.0-kimg_weight)/max(1,len(others)) for m in others}
+              if total <= 1e-9 else {m: raw[m]*(100.0-kimg_weight)/total for m in others})
+    rounded = {m: round(v, 2) for m, v in scaled.items()}
+    if rounded:
+        top = max(rounded, key=rounded.get)
+        rounded[top] = round(rounded[top] + (100.0-kimg_weight)-sum(rounded.values()), 2)
+    rounded["kimg"] = round(float(kimg_weight), 2)
+    return rounded
+
 def update_weights_fair(prev_weights, daily_weights, all_model_keys, lr=LEARNING_RATE):
     eq_w = round(100.0 / max(1, len(all_model_keys)), 2)
     aligned = {m: prev_weights.get(m, eq_w) for m in all_model_keys}
@@ -2233,9 +2520,11 @@ def write_audit_log(region, eval_date, status, eval_mode, obs_source, scored_cnt
 def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thresholds):
     """기온·풍속·강수확률·강수량 가중합을 변수별로 독립 계산 (한 변수 결측 시 타 변수 손실 차단)"""
     ens_t, ens_p, ens_r, ens_w = [], [], [], []
+    ens_sd, ens_sf, ens_sp = [], [], []
     rain_yes_list, rain_tot_list, yes_w_ratio_list, consensus_list, action_tag_list, act_cnt = [], [], [], [], [], []
     for _, row in df_mod.iterrows():
         t_sum = t_wsum = p_sum = p_wsum = r_sum = r_wsum = w_sum = w_wsum = 0.0
+        sd_sum = sd_wsum = sf_sum = sf_wsum = sp_sum = sp_wsum = 0.0
         cnt = rain_yes = rain_tot = 0
         rain_yes_w = rain_tot_w = 0.0
         for m_code in model_keys:
@@ -2248,6 +2537,9 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
             raw_w = row.get(f"wind_speed_10m_{m_code}", np.nan)
             raw_p = row.get(f"precipitation_probability_{m_code}", np.nan)
             raw_r = row.get(f"precipitation_{m_code}", np.nan)
+            raw_sd = row.get(f"snow_depth_cm_{m_code}", np.nan)
+            raw_sf = row.get(f"snowfall_mm_h_{m_code}", np.nan)
+            raw_sp = row.get(f"snowfall_probability_{m_code}", np.nan)
 
             has_any = False
             if pd.notnull(raw_t):
@@ -2258,6 +2550,9 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
                 p_sum += float(raw_p) * w; p_wsum += w; has_any = True
             if pd.notnull(raw_r):
                 r_sum += float(raw_r) * w; r_wsum += w; has_any = True
+            if pd.notnull(raw_sd): sd_sum += float(raw_sd) * w; sd_wsum += w
+            if pd.notnull(raw_sf): sf_sum += float(raw_sf) * w; sf_wsum += w
+            if pd.notnull(raw_sp): sp_sum += float(raw_sp) * w; sp_wsum += w
             if pd.notnull(raw_p) or pd.notnull(raw_r):
                 rain_tot += 1
                 rain_tot_w += w
@@ -2274,6 +2569,16 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
         yr_w = (rain_yes_w / rain_tot_w) if rain_tot_w > 0 else np.nan
 
         ens_t.append(et); ens_p.append(ep); ens_r.append(er); ens_w.append(ew)
+        ens_sd.append(sd_sum / sd_wsum if sd_wsum > 0 else np.nan)
+        ens_sf.append(sf_sum / sf_wsum if sf_wsum > 0 else np.nan)
+        if sp_wsum > 0:
+            snow_prob_value = sp_sum / sp_wsum
+        elif sf_wsum > 0 and pd.notnull(et):
+            # KIMG 기온이 비어 있으면 다른 모델의 앙상블 기온으로 강설량 신호를 보조 환산한다.
+            snow_prob_value = _estimate_snowfall_probability(sf_sum / sf_wsum, et)
+        else:
+            snow_prob_value = np.nan
+        ens_sp.append(snow_prob_value)
         rain_yes_list.append(rain_yes); rain_tot_list.append(rain_tot)
         yes_w_ratio_list.append(yr_w)
         consensus_list.append(max(yr_w, 1.0 - yr_w) * 100.0 if pd.notnull(yr_w) else np.nan)
@@ -2286,6 +2591,7 @@ def _synthesize_ensemble_df(df_mod, model_keys, cum_weights, metrics, active_thr
     out = df_mod.copy()
     out['Ensemble_Temp'], out['Ensemble_Prob'], out['Ensemble_Rain'] = ens_t, ens_p, ens_r
     out['Ensemble_Wind'], out['Active_Models'] = ens_w, act_cnt
+    out["Snow_Depth_cm"], out["Snowfall_mm_h"], out["Snowfall_Prob"] = ens_sd, ens_sf, ens_sp
     out['Rain_Yes_Models'], out['Rain_Total_Models'] = rain_yes_list, rain_tot_list
     out['Rain_Yes_Weight_Ratio'] = yes_w_ratio_list
     out['Rain_Consensus'], out['Action_Tag'] = consensus_list, action_tag_list
@@ -2351,7 +2657,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.11 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
+# [6. v9.15 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -2370,10 +2676,21 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
     run_error_count = 0
 
     history = _load_json_safe(WEIGHT_HISTORY_FILE, {}, strict_on_corrupt=is_batch_mode)
+    reg_seed = history.get(matched_key) if isinstance(history, dict) else None
+    if isinstance(reg_seed, dict):
+        migrated = False
+        for field in ("cumulative_weights", "prev_weights"):
+            old_map = reg_seed.get(field)
+            if isinstance(old_map, dict) and "kimg" not in old_map:
+                reg_seed[field] = _seed_kimg_weight_map(old_map, MODELS.keys())
+                migrated = True
+        if migrated:
+            reg_seed["weight_source_version"] = WEIGHT_SOURCE_VERSION
+            reg_seed["weight_origin_version"] = "legacy_relative_seed_kimg_2pct"
     active_models, model_max_hours, prob_source_map = {}, {}, {}
-    om_keys = [k for k in MODELS.keys() if k != "nasa_geos_fp"]
+    om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
     if progress_cb:
-        progress_cb(20, "🌍 [1/3] Open-Meteo 10대 최신 예보 로드 중...")
+        progress_cb(20, "🌍 [1/4] Open-Meteo 10대 최신 예보 로드 중...")
 
     om_past_days = 0
     t_om0 = time.time()
@@ -2407,7 +2724,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         }
 
     if progress_cb:
-        progress_cb(55, "🛰️ [2/3] NASA 배치캐시(0ms) 및 배치 고정 가중치·임계값 적용 중...")
+        progress_cb(55, "🛰️ [2/4] NASA·KIMG 배치캐시(0ms) 및 배치 고정 가중치·임계값 적용 중...")
     nasa_sec, nasa_note, nasa_loaded, nasa_level, nasa_status_code = 0.0, "-", False, 0, "MISSING"
     df_nasa, nasa_sec, nasa_note, nasa_has_rain, nasa_level, nasa_status_code = fetch_nasa_geos_cache_only(
         stn_info["lat"], stn_info["lon"]
@@ -2439,6 +2756,59 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         if log_cb:
             log_cb(f"⏸️ [11/11] 미국(NASA GEOS) {nasa_note}")
 
+    # KIMG는 배치에서 저장한 4개 ASOS 거점 캐시만 읽는다(웹 실시간 API 호출 금지).
+    df_kimg, kimg_note = fetch_kimg_cache_for_station(stn_info)
+    kimg_snow_available = False
+    if not df_kimg.empty:
+        df_ki = df_kimg.reindex(df_mod.index)
+        kimg_temp = pd.to_numeric(df_ki.get("temperature_2m_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_rain = pd.to_numeric(df_ki.get("precipitation_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_prob = pd.to_numeric(df_ki.get("precipitation_probability_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_sd = pd.to_numeric(df_ki.get("snow_depth_cm_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_sf = pd.to_numeric(df_ki.get("snowfall_mm_h_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_sp = pd.to_numeric(df_ki.get("snowfall_probability_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        future_idx = df_mod.index >= now_kst.replace(minute=0, second=0, microsecond=0)
+        kimg_temp_hours = int(kimg_temp[future_idx].notna().sum())
+        kimg_rain_hours = int(kimg_rain[future_idx].notna().sum())
+        kimg_hours = max(kimg_temp_hours, kimg_rain_hours)
+        for col, series in {
+            "temperature_2m_kimg": kimg_temp,
+            "precipitation_kimg": kimg_rain,
+            "precipitation_probability_kimg": kimg_prob,
+            "wind_speed_10m_kimg": pd.Series(np.nan, index=df_mod.index),
+            "snow_depth_cm_kimg": kimg_sd,
+            "snowfall_mm_h_kimg": kimg_sf,
+            "snowfall_probability_kimg": kimg_sp
+        }.items():
+            df_mod[col] = series
+        kimg_snow_available = any(x.notna().any() for x in (kimg_sd, kimg_sf, kimg_sp))
+        if kimg_hours < 12:
+            # 핵심 기온·강수 자료가 12시간 미만이면 핵심 변수는 합산하지 않고 눈 필드만 별도 유지한다.
+            for col in ("temperature_2m_kimg", "precipitation_kimg", "precipitation_probability_kimg"):
+                df_mod[col] = np.nan
+        if kimg_hours >= 12:
+            active_models["kimg"] = MODELS["kimg"]["name"]
+            model_max_hours["kimg"] = kimg_hours
+            prob_source_map["kimg"] = "강수환산" if kimg_prob.notna().sum() >= 12 else "강수미수신(NaN)"
+            kimg_status = ("✅ 사용중" if kimg_temp_hours >= 12 and kimg_rain_hours >= 12
+                           else "⚠️ 핵심변수 부분수신")
+            with _LOCK:
+                SYSTEM_HEALTH["model_registry"]["kimg"] = {
+                    "status": kimg_status, "max_hours": kimg_hours, "latency_s": 0.0,
+                    "note": f"기온 {kimg_temp_hours}h · 강수 {kimg_rain_hours}h · {kimg_note}"
+                }
+            if log_cb:
+                log_cb(f"✔ [KIMG] 변수별 실제 합산 (기온 {kimg_temp_hours}h / 강수 {kimg_rain_hours}h / 눈자료 {'수신' if kimg_snow_available else '미수신'})")
+        else:
+            status = "❄️ 눈자료만 수신(핵심모델 제외)" if kimg_snow_available else "⚠️ 핵심변수 시간부족"
+            with _LOCK:
+                SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": status, "max_hours": kimg_hours, "latency_s": 0.0, "note": kimg_note}
+            if kimg_snow_available and log_cb:
+                log_cb(f"❄️ [KIMG] 기온·강수 핵심자료는 부족하지만 적설 자료는 별도 표시 ({kimg_note})")
+    else:
+        with _LOCK:
+            SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": "⏸️ 캐시미수신", "max_hours": 0, "latency_s": 0.0, "note": kimg_note}
+
     if df_mod.empty or not active_models:
         timings = {"om": round(t_om_sec, 2), "nasa": round(nasa_sec, 2), "kma": 0.0, "total": round(time.time() - t_pipe_start, 2)}
         if progress_cb:
@@ -2450,7 +2820,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             "prob_source_map": {}, "loaded_om_cnt": 0, "metrics": {}, "cum_weights": {}, "prev_weights": {},
             "daily_weights": {}, "df_future_all": pd.DataFrame(), "run_error_count": run_error_count + 1,
             "snap_saved_now": False, "thresholds": get_active_thresholds(matched_key),
-            "nasa_loaded": False, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code,
+            "nasa_loaded": False, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code, "kimg_snow_available": kimg_snow_available,
             "nasa_note": nasa_note, "weight_updated_today": False, "direct_obs_used": False,
             "hourly_history": {}, "model_history": [], "timings": timings
         }
@@ -2488,7 +2858,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
             direct_obs_used = "직접 관측" in obs_source_msg
             weight_status_msg = f"🔒 배치 고정 가중치·임계값 적용 (기준 {last_upd} · 누적 {upd_cnt}일 차 · 다음 갱신 {BATCH_SCHEDULE_LABEL})"
         else:
-            cum_weights = {m: eq_w for m in all_keys}
+            cum_weights = _seed_kimg_weight_map({m: 1.0 for m in all_keys if m != "kimg"}, all_keys)
             prev_weights = dict(cum_weights)
             daily_weights = {}
             metrics = _empty_metrics_dict()
@@ -2501,7 +2871,10 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
 
     # [분기 B: 배치 모드(--auto-update)] — 스냅샷 저장 · 스냅샷+직접관측 전용 채점 · 이력 기록
     else:
-        snap_saved_now = save_forecast_snapshot(matched_key, today_date, now_kst, df_mod, active_models, prob_source_map=prob_source_map)
+        snapshot_models = dict(active_models)
+        if kimg_snow_available:
+            snapshot_models.setdefault("kimg", MODELS["kimg"]["name"])
+        snap_saved_now = save_forecast_snapshot(matched_key, today_date, now_kst, df_mod, snapshot_models, prob_source_map=prob_source_map)
         df_obs_y, obs_source_msg, kma_sec = fetch_kma_obs_v8(stn_info, yesterday_str, KMA_AUTH_KEY, stn_name=matched_key)
         direct_obs_used = (not df_obs_y.empty) and ("직접 관측" in obs_source_msg)
 
@@ -2558,7 +2931,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         )
 
         if need_init:
-            eq_init = {m: round(100.0 / len(all_keys), 2) for m in all_keys}
+            eq_init = _seed_kimg_weight_map({m: 1.0 for m in all_keys if m != "kimg"}, all_keys)
             aligned_prev, new_cum = update_weights_fair(eq_init, daily_weights, all_keys, lr=eff_lr)
             history[matched_key] = {
                 "stn_id": stn_info["stn"], "lat": stn_info["lat"], "lon": stn_info["lon"],
@@ -2656,9 +3029,12 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         )
 
     if progress_cb:
-        progress_cb(90, "✨ [3/3] 영점 보정 및 가중 합의 4단계 행동신호 합성 중...")
+        progress_cb(90, "✨ [4/4] 영점 보정 및 가중 합의 4단계 행동신호 합성 중...")
 
-    df_synth = _synthesize_ensemble_df(df_mod, list(active_models.keys()), cum_weights, metrics, active_thresholds)
+    synthesis_model_keys = list(active_models.keys())
+    if kimg_snow_available and "kimg" not in synthesis_model_keys:
+        synthesis_model_keys.append("kimg")
+    df_synth = _synthesize_ensemble_df(df_mod, synthesis_model_keys, cum_weights, metrics, active_thresholds)
     df_future_all = df_synth[df_synth.index >= now_kst.replace(minute=0, second=0, microsecond=0)].dropna(subset=['Ensemble_Temp'])
 
     if is_batch_mode:
@@ -2682,7 +3058,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         "metrics": metrics, "cum_weights": cum_weights, "prev_weights": prev_weights, "daily_weights": daily_weights,
         "df_future_all": df_future_all, "run_error_count": run_error_count,
         "snap_saved_now": snap_saved_now, "thresholds": active_thresholds,
-        "nasa_loaded": nasa_loaded, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code,
+        "nasa_loaded": nasa_loaded, "nasa_level": nasa_level, "nasa_status_code": nasa_status_code, "kimg_snow_available": kimg_snow_available,
         "nasa_note": nasa_note, "weight_updated_today": weight_updated_today,
         "direct_obs_used": direct_obs_used, "hourly_history": hourly_history_out,
         "model_history": model_history_out, "timings": timings
@@ -2931,7 +3307,7 @@ def build_dynamic_qa_context(question, res):
 
     elif target_reg is not None and target_reg != curr_reg and target_reg in JEJU_STATIONS:
         stn_o = JEJU_STATIONS[target_reg]
-        om_keys = [k for k in MODELS.keys() if k != "nasa_geos_fp"]
+        om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
         df_o, ld_o, _, _, _, _, _ = fetch_open_meteo_resilient(stn_o["lat"], stn_o["lon"], om_keys, past_days=0, now_kst=now_kst)
         if not df_o.empty and ld_o:
             hist_db = _load_json_safe(WEIGHT_HISTORY_FILE, {})
@@ -2960,6 +3336,21 @@ def build_forecast_context(res, dynamic_ctx=""):
     th = res.get("thresholds", DEFAULT_THRESHOLDS)
     sorted_w = sorted(res.get("cum_weights", {}).items(), key=lambda x: x[1], reverse=True)
     top_str = ", ".join(f"{i}위 {MODELS.get(m,{}).get('name',m)}({w:.1f}%)" for i, (m, w) in enumerate(sorted_w[:3], 1))
+    snow_df = df_fut.head(48)
+    snow_valid = snow_df[snow_df["Snowfall_Prob"].notna()] if "Snowfall_Prob" in snow_df.columns else pd.DataFrame()
+    snow_depth_valid = snow_df["Snow_Depth_cm"].dropna() if "Snow_Depth_cm" in snow_df.columns else pd.Series(dtype=float)
+    snow_rate_valid = snow_df["Snowfall_mm_h"].dropna() if "Snowfall_mm_h" in snow_df.columns else pd.Series(dtype=float)
+    if not snow_valid.empty:
+        snow_peak_idx = snow_valid["Snowfall_Prob"].idxmax()
+        snow_ctx = (f"[향후 48시간 눈 예측] KIMG 강설환산 최대 {snow_valid.loc[snow_peak_idx, 'Snowfall_Prob']:.0f}% "
+                    f"({snow_peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
+                    f"최대 강설 수분량 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')} (KIMG 강설량·기온 신호 환산; 기온 결측 시 앙상블 기온 보조)")
+    elif not snow_depth_valid.empty or not snow_rate_valid.empty:
+        snow_ctx = (f"[향후 48시간 눈 예측] KIMG 적설깊이 최대 {_fmt_num(snow_depth_valid.max() if not snow_depth_valid.empty else np.nan, '.1f', 'cm')}, "
+                    f"강설 수분량 최대 {_fmt_num(snow_rate_valid.max() if not snow_rate_valid.empty else np.nan, '.2f', 'mm/h')}. "
+                    "기온 또는 강설 누적 자료가 부족해 강설환산 확률은 판단 불가")
+    else:
+        snow_ctx = "[향후 48시간 눈 예측] KIMG 적설·강설 자료 미수신으로 판단 불가"
 
     h_lines = []
     for idx, row in df_fut.head(24).iterrows():
@@ -2999,6 +3390,7 @@ def build_forecast_context(res, dynamic_ctx=""):
         f"[채점방식] {res['eval_mode_msg']}\n"
         f"[적용 임계값({th['mode']})] 변덕주의 확률≥{th['prob_watch']:.0f}%/가중합의≥{int(th['yes_watch_ratio']*100)}%, 비 유력 확률≥{th['prob_rain']:.0f}%/가중합의≥{int(th['yes_likely_ratio']*100)}%\n"
         f"[상위 3개 모델 가중치] {top_str}\n"
+        f"{snow_ctx}\n"
         f"[향후 48시간 예보]\n" + "\n".join(h_lines) + "\n"
         f"[48시간 이후 ~ 7일 중기 예보]\n" + ("\n".join(mid_lines) if mid_lines else "없음")
     )
@@ -3026,7 +3418,27 @@ def answer_weather_rule_based(question, res, dynamic_ctx=""):
     pk24 = _safe_peak_row(df_24)
     sorted_w = sorted(res.get("cum_weights", {}).items(), key=lambda x: x[1], reverse=True)
 
-    if any(k in q for k in ["비", "강수", "우산", "소나기", "눈"]):
+    if "눈" in q:
+        snow_valid = df_48[df_48["Snowfall_Prob"].notna()] if "Snowfall_Prob" in df_48.columns else pd.DataFrame()
+        depth_valid = df_48["Snow_Depth_cm"].dropna() if "Snow_Depth_cm" in df_48.columns else pd.Series(dtype=float)
+        rate_valid = df_48["Snowfall_mm_h"].dropna() if "Snowfall_mm_h" in df_48.columns else pd.Series(dtype=float)
+        if snow_valid.empty:
+            if depth_valid.empty and rate_valid.empty:
+                return f"**{reg}** 향후 48시간 KIMG 적설·강설 자료가 수신되지 않아 눈 여부를 판단할 수 없습니다."
+            return (f"**{reg}** 강설환산 확률은 기온 또는 강설 누적 자료 부족으로 판단할 수 없습니다. "
+                    f"다만 KIMG 예측 적설 깊이는 최대 **{_fmt_num(depth_valid.max() if not depth_valid.empty else np.nan, '.1f', 'cm')}**, "
+                    f"강설 수분량은 최대 **{_fmt_num(rate_valid.max() if not rate_valid.empty else np.nan, '.2f', 'mm/h')}**입니다.")
+        peak_idx = snow_valid["Snowfall_Prob"].idxmax()
+        peak_prob = float(snow_valid.loc[peak_idx, "Snowfall_Prob"])
+        depth_max = _fmt_num(snow_valid["Snow_Depth_cm"].max(), ".1f", "cm")
+        snow_rate_max = _fmt_num(snow_valid["Snowfall_mm_h"].max(), ".2f", "mm/h")
+        event_rows = snow_valid[snow_valid["Snowfall_Prob"] > 0]
+        if event_rows.empty:
+            return f"**{reg}** 향후 48시간 KIMG 강설 신호는 관측된 예보 구간에서 없습니다(자료 수신 구간 {len(snow_valid)}/48시간, 예측 적설 깊이 최대 {depth_max}). 강설환산 확률은 결정론적 KIMG 신호 기반이며 별도 확률 앙상블 값은 아닙니다."
+        event_txt = ", ".join(f"{idx.strftime('%m/%d %H시')}({r['Snowfall_Prob']:.0f}%)" for idx, r in event_rows.head(6).iterrows())
+        return f"**{reg}** 향후 48시간 KIMG 강설환산 신호 시간대: {event_txt}. 최대 강설환산 확률 **{peak_prob:.0f}%**({peak_idx.strftime('%m/%d %H시')}), 최대 적설깊이 **{depth_max}**, 강설 수분량 최대 **{snow_rate_max}**입니다. 이는 KIMG 강설량과 기온(미수신 시 다른 모델의 앙상블 기온)을 환산한 설명용 지표이며, 보정된 다중모델 확률 앙상블과는 구분해야 합니다."
+
+    if any(k in q for k in ["비", "강수", "우산", "소나기"]):
         valid_mask = df_48["Action_Tag"].isin(ACTION_STAGE_ORDER)
         valid_h = int(valid_mask.sum())
         total_h = len(df_48)
@@ -3187,7 +3599,7 @@ def ask_public_weather_ai(question, res, chat_history):
     return answer_weather_rule_based(question, res, dynamic_ctx=dynamic_ctx), fallback_note, scope_label
 
 # ==========================================
-# [7-B. 전체 시스템 헬스 리포트 (배치 7단계 · 웹 4단계 · NASA 경량 정상 판정)]
+# [7-B. 전체 시스템 헬스 리포트 (배치 8단계 · 웹 4단계 · NASA 경량 정상 판정)]
 # ==========================================
 def save_batch_health_report(steps, total_sec, station_count):
     levels = [s.get("level", "ok") for s in steps]
@@ -3505,6 +3917,49 @@ def run_self_tests():
     # 7) best_match 키의 공식 모델 격리 확인
     _check("Open-Meteo best_match 공식 모델 격리", EMERGENCY_BEST_MATCH_KEY not in MODELS)
 
+    # 7-A) KIMG 초기 편입은 2%이며 기존 모델 상대 가중치 비율을 유지한다.
+    seed_test = _seed_kimg_weight_map({"ecmwf_ifs025": 60.0, "gfs_seamless": 40.0}, MODELS.keys())
+    _check("KIMG 2% 최초 편입 및 기존 비율 보존", abs(sum(seed_test.values())-100.0)<1e-6 and seed_test["kimg"]==2.0 and abs(seed_test["ecmwf_ifs025"]/seed_test["gfs_seamless"]-1.5)<0.01, str(seed_test))
+
+    # 7-B) KIMG 적설 자료가 없으면 0으로 바꾸지 않고 NaN으로 유지한다.
+    kimg_rows = {
+        "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 273.15} for i in range(17)],
+        "prec_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": float(i*3)} for i in range(17)]
+    }
+    kimg_df_test = _kimg_build_hourly({}, kimg_rows)
+    _check("KIMG UTC 시각의 KST 변환 및 적설 미수신 NaN 유지", kimg_df_test is not None and kimg_df_test.index[0] == pd.Timestamp("2026-12-01 09:00:00") and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
+    _check("KIMG 음수 결측 sentinel 제외", not _kimg_valid_numeric(-999.0) and not _kimg_valid_numeric(-9999.0) and _kimg_valid_numeric(0.0) and _kimg_valid_numeric(273.15))
+    gap_series_test = pd.Series([0.0, 6.0], index=pd.to_datetime(["2026-12-01 00:00", "2026-12-01 06:00"]))
+    _check("KIMG 누적값 시간 간격 결측 시 시간당 변화량 보정", abs(_kimg_accumulation_rate(gap_series_test).iloc[0]-1.0)<1e-6)
+    snow_rows = {
+        "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 270.0} for i in range(17)],
+        "snowd": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.2} for i in range(17)],
+        "snowc_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": float(i*0.6)} for i in range(17)],
+        "snowl_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.0} for i in range(17)]
+    }
+    snow_df_test = _kimg_build_hourly({}, snow_rows)
+    _check("KIMG 강설량·기온 기반 강설환산과 적설깊이 변환", snow_df_test is not None and abs(snow_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_df_test["snowfall_probability_kimg"].iloc[0] == 65.0, f"depth={snow_df_test['snow_depth_cm_kimg'].iloc[0] if snow_df_test is not None else None}, rate={snow_df_test['snowfall_mm_h_kimg'].iloc[0] if snow_df_test is not None else None}, prob={snow_df_test['snowfall_probability_kimg'].iloc[0] if snow_df_test is not None else None}")
+    snow_only_rows = {k: v for k, v in snow_rows.items() if k != "t2m"}
+    snow_only_df_test = _kimg_build_hourly({}, snow_only_rows)
+    _check("KIMG 기온 결측이어도 적설깊이·강설량은 독립 표시", snow_only_df_test is not None and snow_only_df_test["temperature_2m_kimg"].isna().all() and abs(snow_only_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_only_df_test["snowfall_mm_h_kimg"].notna().sum() >= 12 and snow_only_df_test["snowfall_probability_kimg"].isna().all())
+    _check("KIMG 기온 결측 시 앙상블 기온으로 강설환산 확률 보조", _estimate_snowfall_probability(0.2, -1.0) == 65.0 and _estimate_snowfall_probability(0.2, 4.0) == 0.0 and pd.isna(_estimate_snowfall_probability(np.nan, -1.0)))
+    snow_fallback_input = pd.DataFrame({
+        "temperature_2m_ecmwf_ifs025": [-1.0], "wind_speed_10m_ecmwf_ifs025": [3.0],
+        "precipitation_probability_ecmwf_ifs025": [0.0], "precipitation_ecmwf_ifs025": [0.0],
+        "temperature_2m_kimg": [np.nan], "wind_speed_10m_kimg": [np.nan],
+        "precipitation_probability_kimg": [np.nan], "precipitation_kimg": [np.nan],
+        "snow_depth_cm_kimg": [20.0], "snowfall_mm_h_kimg": [0.2], "snowfall_probability_kimg": [np.nan]
+    }, index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
+    snow_fallback_out = _synthesize_ensemble_df(
+        snow_fallback_input, ["ecmwf_ifs025", "kimg"],
+        {"ecmwf_ifs025": 98.0, "kimg": 2.0}, {}, DEFAULT_THRESHOLDS
+    )
+    _check("앙상블 기온 보조 강설확률이 실제 합성 결과에 반영", snow_fallback_out["Snowfall_Prob"].iloc[0] == 65.0 and snow_fallback_out["Snow_Depth_cm"].iloc[0] == 20.0)
+    dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
+        df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
+    )
+    _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored"])
+
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
         _ = _is_kma_down()
@@ -3566,12 +4021,91 @@ def run_self_tests():
         ans_part
     )
 
-    passed = sum(1 for _, ok, _ in results)
+    passed = sum(1 for _, ok, _ in results if ok)
     print(f"=== SELF_TEST_SUMMARY: {passed}/{len(results)} PASSED ===", flush=True)
     return passed == len(results)
 
 if "--self-test" in sys.argv:
     sys.exit(0 if run_self_tests() else 1)
+
+if "--kimg-cache-transform" in sys.argv:
+    try:
+        report_path = sys.argv[sys.argv.index("--kimg-cache-transform") + 1]
+        with open(report_path, "r", encoding="utf-8") as f:
+            probe_report = json.load(f)
+        integration_ok = 0
+        probe_stations = probe_report.get("results", [])
+        for station_id, station in enumerate(ASOS_HUBS.values()):
+            st_name = station["name"]
+            rows_by_var = {
+                item["variable"]: item.get("rows", [])
+                for item in probe_stations if item.get("name") == st_name
+            }
+            hourly = _kimg_build_hourly(station, rows_by_var)
+            available_var = next((v for v in _KIMG_VARIABLES if rows_by_var.get(v)), None)
+            if hourly is None or available_var is None:
+                print(f"APP_TRANSFORM {st_name} NO_VALID_VARIABLES", flush=True)
+                continue
+            first_utc = datetime.strptime(rows_by_var[available_var][0]["valid_time"], "%Y%m%d%H")
+            kst_aligned = hourly.index[0] == first_utc + timedelta(hours=9)
+            rain_hours = int(hourly["precipitation_kimg"].notna().sum())
+            depth_hours = int(hourly["snow_depth_cm_kimg"].notna().sum())
+            snowfall_hours = int(hourly["snowfall_mm_h_kimg"].notna().sum())
+            temp_present = bool(rows_by_var.get("t2m"))
+            snow_present = bool(rows_by_var.get("snowc_acc")) and bool(rows_by_var.get("snowl_acc"))
+            snow_ok = (hourly["snowfall_probability_kimg"].notna().sum() >= 12
+                       if snow_present and temp_present else hourly["snowfall_probability_kimg"].isna().all())
+            useful_data = rain_hours >= 12 or depth_hours >= 12 or snowfall_hours >= 12
+            ok = kst_aligned and useful_data and snow_ok
+            integration_ok += int(ok)
+            print(json.dumps({
+                "APP_TRANSFORM": st_name, "hours": len(hourly),
+                "KST_alignment": kst_aligned, "rain_valid_hours": rain_hours,
+                "snow_depth_valid_hours": depth_hours, "snowfall_valid_hours": snowfall_hours,
+                "snow_fields_present": snow_present,
+                "snow_probability_valid_hours": int(hourly["snowfall_probability_kimg"].notna().sum()),
+                "status": "PASS" if ok else "FAIL"
+            }, ensure_ascii=False), flush=True)
+        # API 응답으로 실제 캐시 구조를 만들고, 운영 함수의 거점 선택·캐시 파싱까지 왕복 검증한다.
+        cache_stations = {}
+        for station in ASOS_HUBS.values():
+            st_name = station["name"]
+            rows_by_var = {
+                item["variable"]: item.get("rows", [])
+                for item in probe_stations if item.get("name") == st_name
+            }
+            hourly = _kimg_build_hourly(station, rows_by_var)
+            if hourly is None:
+                continue
+            usable_cols = ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+            if not any(hourly[c].notna().sum() >= 12 for c in usable_cols):
+                continue
+            cache_stations[st_name] = {
+                "lat": station["lat"], "lon": station["lon"],
+                "times": [x.strftime("%Y-%m-%d %H:%M:%S") for x in hourly.index],
+                "data": {col: [None if pd.isna(v) else round(float(v), 4) for v in hourly[col].tolist()] for col in hourly.columns}
+            }
+        _KIMG_CACHE_MEM = {
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "stations": cache_stations
+        }
+        _save_json_atomic(KIMG_LATEST_CACHE_FILE, _KIMG_CACHE_MEM, compact=True)
+        _KIMG_CACHE_MTIME = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
+        cache_map_ok = 0
+        for st_info in BASE_ASOS_STATIONS.values():
+            mapped_df, mapped_note = fetch_kimg_cache_for_station(st_info)
+            ok = (not mapped_df.empty and any(
+                mapped_df.get(col, pd.Series(dtype=float)).notna().sum() >= 12
+                for col in ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+            ))
+            cache_map_ok += int(ok)
+            print(f"CACHE_MAP {st_info['desc']}: {'PASS' if ok else 'FAIL'} · {mapped_note}", flush=True)
+        print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4 | CACHE_MAP {cache_map_ok}/4", flush=True)
+        sys.exit(0 if integration_ok >= 3 and cache_map_ok >= 3 else 1)
+    except Exception as exc:
+        print(f"APP_TRANSFORM_ERROR {type(exc).__name__}: {exc}", flush=True)
+        sys.exit(1)
+
 
 # ==========================================
 # [8. GitHub Actions 무인 배치 모드 (--auto-update, 매일 KST 06:42)]
@@ -3585,7 +4119,7 @@ if "--auto-update" in sys.argv:
     now_kst_batch = datetime.now(KST).replace(tzinfo=None)
     today_ymd_batch = now_kst_batch.date().strftime("%Y%m%d")
     yesterday_str_batch = (now_kst_batch.date() - timedelta(days=1)).strftime("%Y%m%d")
-    om_keys_batch = [k for k in MODELS.keys() if k != "nasa_geos_fp"]
+    om_keys_batch = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
 
     print(f"🚀 [무인 스케줄러 {APP_VERSION}] 시작 ({now_kst_batch.strftime('%Y-%m-%d %H:%M')} KST) | KMA_AUTH_KEY 감지: {bool(KMA_AUTH_KEY)} (길이: {len(KMA_AUTH_KEY)}자)", flush=True)
 
@@ -3600,11 +4134,14 @@ if "--auto-update" in sys.argv:
     om_sec, om_ok, om_note = prefetch_open_meteo_batch(
         target_stations, om_keys_batch, past_days=0, now_kst=now_kst_batch, chunk_size=8, chunk_delay=1.0
     )
-    print(f"⏱️ [프리페치 1/3] Open-Meteo 다중좌표 일괄수집: {om_sec:.2f}s ({om_ok}/{total_n}개소 적재 | {om_note})", flush=True)
+    print(f"⏱️ [프리페치 1/4] Open-Meteo 다중좌표 일괄수집: {om_sec:.2f}s ({om_ok}/{total_n}개소 적재 | {om_note})", flush=True)
+
+    kimg_sec, kimg_ok, kimg_note = prefetch_kimg_jeju_cache(KMA_AUTH_KEY)
+    print(f"⏱️ [프리페치 2/4] KIMG 기온·강수·적설 거점캐시: {kimg_sec:.2f}s ({kimg_ok}/4개소 | {kimg_note})", flush=True)
 
     nasa_ok_batch, nasa_batch_sec, nasa_batch_msg, nasa_used_lvl, nasa_cells = prefetch_nasa_jeju_grid_cache_adaptive()
     nasa_diag_after = _load_nasa_diag()
-    print(f"⏱️ [프리페치 2/3] NASA GEOS-FP 적응형 캐시: {nasa_batch_sec:.2f}s | {nasa_batch_msg}", flush=True)
+    print(f"⏱️ [프리페치 3/4] NASA GEOS-FP 적응형 캐시: {nasa_batch_sec:.2f}s | {nasa_batch_msg}", flush=True)
     print(f"🛠️ [NASA 자동복구 진단] 상태: {nasa_diag_after['last_status']} | 권장단계: L{nasa_diag_after['recommended_level']} | 연속실패: {nasa_diag_after['consecutive_full_fails']}회 | 조치: {nasa_diag_after['last_action']}", flush=True)
 
     kma_sec, asos_sec, asos_ok, aws_dir, aws_int, aws_fails, kma_tripped = prefetch_kma_obs_batch(
@@ -3613,7 +4150,7 @@ if "--auto-update" in sys.argv:
     aws_total = sum(1 for n in target_stations if JEJU_STATIONS[n]["type"] != "ASOS")
     aws_failed_cnt = max(0, aws_total - aws_dir - aws_int)
     cb_badge = " | ⛔ 회로차단 작동(남은 호출 생략)" if kma_tripped else ""
-    print(f"⏱️ [프리페치 3/3] 기상청 어제({yesterday_str_batch}) 실측수집: {kma_sec:.2f}s (ASOS 1회일괄 {asos_ok}/4개소 {asos_sec:.2f}s + AWS 직접 {aws_dir}/{aws_total} · 보간 {aws_int}/{aws_total}){cb_badge}", flush=True)
+    print(f"⏱️ [프리페치 4/4] 기상청 어제({yesterday_str_batch}) 실측수집: {kma_sec:.2f}s (ASOS 1회일괄 {asos_ok}/4개소 {asos_sec:.2f}s + AWS 직접 {aws_dir}/{aws_total} · 보간 {aws_int}/{aws_total}){cb_badge}", flush=True)
     if aws_fails:
         print(f"⚠️ [기상청 관측 보간/실패 진단 ({len(aws_fails)}개소 — 학습 동결 대상)]", flush=True)
         for f_reg, f_stn, f_sec, f_msg in aws_fails[:20]:
@@ -3684,14 +4221,17 @@ if "--auto-update" in sys.argv:
     else:
         s7_lv, s7_st = "warn", "⏳ 표본수집중(기본값)"
 
+    kimg_lv = "ok" if kimg_ok == 4 else "warn"
+    kimg_st = "정상" if kimg_ok == 4 else (f"부분수신 {kimg_ok}/4" if kimg_ok > 0 else "캐시미수신(모델 자동제외)")
     batch_steps = [
         {"step": "1. 관측소 주소록", "name": "KMA 6.3 공식 AWS 동기화", "level": s1_lv, "status": s1_st, "detail": f"공식 {total_n}개소(ASOS 4 + AWS {aws_ext_cnt}) · 갱신 {aws_upd or '-'}", "latency": f"{aws_sec:.2f}s"},
         {"step": "2. 글로벌 모델", "name": "Open-Meteo 10대 일괄 수집", "level": s2_lv, "status": s2_st, "detail": f"{om_ok}/{total_n}개소 적재 ({om_note})", "latency": f"{om_sec:.2f}s"},
-        {"step": "3. NASA 선행캐시", "name": "GEOS-FP 적응형 수집", "level": s3_lv, "status": s3_st, "detail": nasa_batch_msg[:90], "latency": f"{nasa_batch_sec:.2f}s"},
-        {"step": "4. 기상청 실측", "name": f"전일({yesterday_str_batch}) ASOS+AWS", "level": s4_lv, "status": s4_st, "detail": f"ASOS {asos_ok}/4 · AWS 직접 {aws_dir}/{aws_total} · 보간동결 {aws_int} · 실패 {aws_failed_cnt}", "latency": f"{kma_sec:.2f}s"},
-        {"step": "5. 스냅샷 아카이브", "name": "당일 예보 스냅샷 저장", "level": s5_lv, "status": s5_st, "detail": f"당일 {snap_present_cnt}/{total_n}개소 보관 (신규/병합 {snap_new_cnt}개소)", "latency": "-"},
-        {"step": "6. 가중치 학습", "name": "스냅샷+직접관측 채점", "level": s6_lv, "status": s6_st, "detail": f"직접관측 {direct_ok_cnt}/{total_n} · 당일갱신 {updated_cnt}/{total_n} (예외 {loop_err_cnt}건)", "latency": f"{loop_sec:.2f}s"},
-        {"step": "7. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt} · 최근OOS {last_cal_at}", "latency": "-"}
+        {"step": "3. KIMG 글로벌 모델", "name": "KIMG 기온·강수·적설 4거점 캐시", "level": kimg_lv, "status": kimg_st, "detail": kimg_note[:180], "latency": f"{kimg_sec:.2f}s"},
+        {"step": "4. NASA 선행캐시", "name": "GEOS-FP 적응형 수집", "level": s3_lv, "status": s3_st, "detail": nasa_batch_msg[:90], "latency": f"{nasa_batch_sec:.2f}s"},
+        {"step": "5. 기상청 실측", "name": f"전일({yesterday_str_batch}) ASOS+AWS", "level": s4_lv, "status": s4_st, "detail": f"ASOS {asos_ok}/4 · AWS 직접 {aws_dir}/{aws_total} · 보간동결 {aws_int} · 실패 {aws_failed_cnt}", "latency": f"{kma_sec:.2f}s"},
+        {"step": "6. 스냅샷 아카이브", "name": "당일 예보 스냅샷 저장", "level": s5_lv, "status": s5_st, "detail": f"당일 {snap_present_cnt}/{total_n}개소 보관 (신규/병합 {snap_new_cnt}개소)", "latency": "-"},
+        {"step": "7. 가중치 학습", "name": "스냅샷+직접관측 채점", "level": s6_lv, "status": s6_st, "detail": f"직접관측 {direct_ok_cnt}/{total_n} · 당일갱신 {updated_cnt}/{total_n} (예외 {loop_err_cnt}건)", "latency": f"{loop_sec:.2f}s"},
+        {"step": "8. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt} · 최근OOS {last_cal_at}", "latency": "-"}
     ]
     total_batch_sec = time.time() - t_all0
     rep_saved = save_batch_health_report(batch_steps, total_batch_sec, total_n)
@@ -3714,7 +4254,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.13)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.15)]
 # ==========================================
 import streamlit as st
 
@@ -3905,7 +4445,10 @@ with tab_forecast:
             if EMERGENCY_BEST_MATCH_KEY in result.get("active_models", {}):
                 m_mode = "비상표시(best_match)"
             else:
-                m_mode = f"11대(NASA L{result['nasa_level']} 포함)" if result.get("nasa_loaded") else "10대(NASA 제외)"
+                active_count = len(result.get("active_models", {}))
+                nasa_mode = f"NASA L{result['nasa_level']}" if result.get("nasa_loaded") else "NASA 제외"
+                kimg_mode = ("KIMG 포함" if "kimg" in result.get("active_models", {}) else ("KIMG 눈자료 별도표시" if result.get("kimg_snow_available") else "KIMG 캐시 미수신"))
+                m_mode = f"{active_count}개 모델({nasa_mode} · {kimg_mode})"
             status_box.update(
                 label=f"✅ [{selected_region}] {m_mode} 완료! (총 {tm['total']:.2f}s — OM {tm['om']:.2f}s / NASA 0.00s / KMA 0.00s)",
                 state="complete", expanded=False
@@ -3931,13 +4474,12 @@ with tab_forecast:
         if EMERGENCY_BEST_MATCH_KEY in res.get("active_models", {}):
             st.warning("⚠️ 개별 글로벌 모델 응답 실패로 Open-Meteo 통합 비상 예보(`best_match`)를 표시 중입니다. (가중치 학습에는 미반영)")
         else:
-            if res.get("nasa_loaded"):
-                nasa_badge = f"🛰️ 11대 통합(NASA L{res['nasa_level']} 포함 · {res['nasa_note']})"
-            else:
-                nasa_badge = f"⚡ 10대 자동운영(NASA 제외: {res['nasa_note']})"
+            active_count = len(res.get("active_models", {}))
+            nasa_badge = f"NASA L{res['nasa_level']} 포함" if res.get("nasa_loaded") else "NASA 캐시 제외"
+            kimg_badge = ("KIMG 실제 투입" if "kimg" in res.get("active_models", {}) else ("KIMG 눈자료 별도표시" if res.get("kimg_snow_available") else "KIMG 캐시 미수신"))
             st.success(
                 f"✅ **{res['eval_mode_msg']}** | 관측소: {res['obs_source_msg']} | {res['weight_status_msg']} | "
-                f"{nasa_badge} | ⏱️ 총 {tm['total']:.2f}s"
+                f"🌐 실제 투입 {active_count}개 모델 ({nasa_badge} · {kimg_badge}) | ⏱️ 총 {tm['total']:.2f}s"
             )
 
         r1_c1, r1_c2 = st.columns(2)
@@ -3956,8 +4498,12 @@ with tab_forecast:
             f"비 예측 최대 {int(pk24['Rain_Yes_Models'])}/{int(pk24['Rain_Total_Models'])}개 모델"
         )
         r2_c2.metric("🏆 강수 특화 1위 모델", top_m_name, f"가중치 {top_m_w:.1f}%")
+        if df_24h["Snowfall_Prob"].notna().any():
+            snow_peak = float(df_24h["Snowfall_Prob"].max())
+            snow_depth_peak = _fmt_num(df_24h["Snow_Depth_cm"].max(), ".1f", "cm")
+            st.info(f"❄️ KIMG 강설환산 최대 확률 {snow_peak:.0f}% · 예측 적설 깊이 최대 {snow_depth_peak} (KIMG 강설량·기온 환산; 기온 결측 시 앙상블 기온 보조)")
 
-        st.markdown(f"#### 📊 1. [{selected_region}] 11대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
+        st.markdown(f"#### 📊 1. [{selected_region}] 12대 기상모델 공정 채점 성적표 (Brier 분리 90% · 강수 5% · 기온 2.5% · 풍속 2.5%)")
         score_rows = []
         for rk, (mc, fw) in enumerate(sorted_w, 1):
             me = res["metrics"].get(mc, {})
@@ -3968,11 +4514,13 @@ with tab_forecast:
             p_src = me.get("prob_mode") if (is_scored and me.get("prob_mode") not in (None, "-")) else res["prob_source_map"].get(mc, "제외")
             if mc == "nasa_geos_fp":
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h·L{res['nasa_level']})" if res.get("nasa_loaded") else f"{MODELS[mc]['name']} (자동제외)"
+            elif mc == "kimg":
+                m_lbl = (f"{MODELS[mc]['name']} ({m_hrs}h·변수별 투입)" if m_hrs > 0 else (f"{MODELS[mc]['name']} (눈자료만 수신)" if res.get("kimg_snow_available") else f"{MODELS[mc]['name']} (캐시 미수신)"))
             else:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
             st_lbl = f"✅ 채점({me.get('eval_hours',0)}h·{p_src})" if is_scored else "⏸️ 제외(가중치 동결)"
-            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else "중립(L2/L3)"
+            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIMG·풍속 미수신)" if mc == "kimg" else "중립(L2/L3)")
             score_rows.append({
                 "순위": f"{rk}위",
                 "기상 모델(예보범위)": m_lbl,
@@ -4005,7 +4553,10 @@ with tab_forecast:
                 "비 예측 모델": f"{int(row['Rain_Yes_Models'])}/{int(row['Rain_Total_Models'])}개",
                 "예상 강수량(mm)": "-" if pd.isna(r_val) else (f"🌧️ {r_val:.1f} mm" if r_val >= 0.1 else "- (0.0 mm)"),
                 "맞춤 기온(℃)": f"{row['Ensemble_Temp']:.1f} ℃",
-                "예상 풍속(m/s)": "-" if pd.isna(w_val) else (f"💨 {w_val:.1f}" if w_val >= 8.0 else f"{w_val:.1f}")
+                "예상 풍속(m/s)": "-" if pd.isna(w_val) else (f"💨 {w_val:.1f}" if w_val >= 8.0 else f"{w_val:.1f}"),
+                "KIMG 강설환산 확률(%)": _fmt_num(row.get("Snowfall_Prob"), ".0f", "%"),
+                "예측 적설 깊이(cm)": _fmt_num(row.get("Snow_Depth_cm"), ".1f", "cm"),
+                "강설 수분량(mm/h)": _fmt_num(row.get("Snowfall_mm_h"), ".2f", "mm/h")
             })
         st.dataframe(pd.DataFrame(rows_48h), width="stretch", hide_index=True, height=400)
 
