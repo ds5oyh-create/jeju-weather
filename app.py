@@ -3955,7 +3955,7 @@ if "--kimg-cache-transform" in sys.argv:
             cache_map_ok += int(ok)
             print(f"CACHE_MAP {st_info['desc']}: {'PASS' if ok else 'FAIL'} · {mapped_note}", flush=True)
         print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4 | CACHE_MAP {cache_map_ok}/4", flush=True)
-        sys.exit(0 if integration_ok > 0 and cache_map_ok > 0 else 1)
+        sys.exit(0 if integration_ok >= 3 and cache_map_ok >= 3 else 1)
     except Exception as exc:
         print(f"APP_TRANSFORM_ERROR {type(exc).__name__}: {exc}", flush=True)
         sys.exit(1)
