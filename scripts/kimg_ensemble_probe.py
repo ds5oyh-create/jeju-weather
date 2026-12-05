@@ -48,7 +48,7 @@ def parse_rows(body, cycle):
             lon, lat, value = map(float, fields[3:6])
         except (ValueError, OverflowError):
             continue
-        if (row_cycle == cycle and re.fullmatch(r"\\d{10}", valid_time)
+        if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
                 and lead >= 0 and math.isfinite(lon) and math.isfinite(lat)
                 and math.isfinite(value) and abs(value) < 1e19):
             rows.append({
@@ -79,7 +79,7 @@ def probe_one(station, variable, cycle, key):
             body = response.text or ""
             rows = parse_rows(body, cycle)
             errors = [x.strip() for x in body.splitlines()
-                      if re.search(r"#\\s*ERROR\\s*:", x, re.I)]
+                      if re.search(r"#\s*ERROR\s*:", x, re.I)]
             attempts.append({
                 "attempt": attempt, "http_status": response.status_code,
                 "elapsed_s": round(time.monotonic() - started, 2),
@@ -94,7 +94,7 @@ def probe_one(station, variable, cycle, key):
                     "rows": rows, "grid_distance_km": round(dist, 2),
                     "attempts": attempts,
                 }
-            if re.search(r"variable\\s+not\\s+found|unknown\\s+variable|invalid\\s+variable", body, re.I):
+            if re.search(r"variable\s+not\s+found|unknown\s+variable|invalid\s+variable", body, re.I):
                 break
         except requests.RequestException as exc:
             attempts.append({
