@@ -859,6 +859,7 @@ def _parse_open_meteo_hourly(res_json, req_models, now_kst):
 _KIMG_ENDPOINT = "https://apihub.kma.go.kr/api/typ06/url/nwp_nc_tser_down.php"
 _KIMG_VARIABLES = ("t2m", "prec_acc", "snowd", "snowc_acc", "snowl_acc")
 _KIMG_CACHE_MEM = None
+_KIMG_CACHE_MTIME = None
 
 def _kimg_candidate_cycle():
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
@@ -1004,17 +1005,23 @@ def prefetch_kimg_jeju_cache(auth_key=None):
     payload = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "cycle": cycle, "stations": stations_payload}
     _save_json_atomic(KIMG_LATEST_CACHE_FILE, payload, compact=True)
-    global _KIMG_CACHE_MEM
+    global _KIMG_CACHE_MEM, _KIMG_CACHE_MTIME
     _KIMG_CACHE_MEM = payload
+    _KIMG_CACHE_MTIME = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
     note = f"{len(stations_payload)}/4 거점 저장, cycle={cycle}, 실패 {len(failures)}건"
     if failures:
         note += " (" + " / ".join(failures[:4]) + ")"
     return time.time() - t0, len(stations_payload), note
 
 def fetch_kimg_cache_for_station(stn_info):
-    global _KIMG_CACHE_MEM
-    if _KIMG_CACHE_MEM is None:
+    global _KIMG_CACHE_MEM, _KIMG_CACHE_MTIME
+    try:
+        cache_mtime = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
+    except OSError:
+        cache_mtime = None
+    if _KIMG_CACHE_MEM is None or cache_mtime != _KIMG_CACHE_MTIME:
         _KIMG_CACHE_MEM = _load_json_safe(KIMG_LATEST_CACHE_FILE, {})
+        _KIMG_CACHE_MTIME = cache_mtime
     cache = _KIMG_CACHE_MEM or {}
     try:
         created = datetime.fromisoformat(cache.get("created_at", "").replace("Z", "+00:00"))
@@ -3995,6 +4002,8 @@ if "--kimg-cache-transform" in sys.argv:
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "stations": cache_stations
         }
+        _save_json_atomic(KIMG_LATEST_CACHE_FILE, _KIMG_CACHE_MEM, compact=True)
+        _KIMG_CACHE_MTIME = os.path.getmtime(KIMG_LATEST_CACHE_FILE)
         cache_map_ok = 0
         for st_info in BASE_ASOS_STATIONS.values():
             mapped_df, mapped_note = fetch_kimg_cache_for_station(st_info)
