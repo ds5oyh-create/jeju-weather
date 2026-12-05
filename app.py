@@ -3882,7 +3882,7 @@ def run_self_tests():
         ans_part
     )
 
-    passed = sum(1 for _, ok, _ in results)
+    passed = sum(1 for _, ok, _ in results if ok)
     print(f"=== SELF_TEST_SUMMARY: {passed}/{len(results)} PASSED ===", flush=True)
     return passed == len(results)
 
