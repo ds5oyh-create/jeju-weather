@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_kst": "2026-12-05T14:26:52+09:00",
+  "generated_at_kst": "2026-12-05T23:19:23+09:00",
   "observation_source": "KMA ASOS hourly API (kma_sfctm3.php), with app snapshot fallback",
   "matching": "exact KST hourly valid-time join; UTC forecast valid time converted to KST; future valid times excluded",
   "units": "degC",
@@ -8,7 +8,7 @@
   "matched_pairs_total": 765,
   "minimum_pairs_for_interpretation": 48,
   "observation_days_requested": 16,
-  "direct_observation_records": 169,
+  "direct_observation_records": 170,
   "observation_fetch_errors": [
     {
       "station_id": 184,
@@ -17,27 +17,27 @@
     },
     {
       "station_id": 184,
-      "date": "2026-12-04",
-      "error": "ConnectionError"
-    },
-    {
-      "station_id": 185,
-      "date": "2026-12-02",
-      "error": "ConnectionError"
-    },
-    {
-      "station_id": 185,
-      "date": "2026-12-04",
-      "error": "ReadTimeout"
-    },
-    {
-      "station_id": 188,
-      "date": "2026-12-02",
-      "error": "ReadTimeout"
-    },
-    {
-      "station_id": 188,
       "date": "2026-12-03",
+      "error": "ReadTimeout"
+    },
+    {
+      "station_id": 184,
+      "date": "2026-12-04",
+      "error": "ReadTimeout"
+    },
+    {
+      "station_id": 184,
+      "date": "2026-12-05",
+      "error": "ReadTimeout"
+    },
+    {
+      "station_id": 185,
+      "date": "2026-12-04",
+      "error": "ConnectionError"
+    },
+    {
+      "station_id": 188,
+      "date": "2026-12-02",
       "error": "ReadTimeout"
     },
     {
@@ -47,13 +47,18 @@
     },
     {
       "station_id": 189,
+      "date": "2026-12-02",
+      "error": "ReadTimeout"
+    },
+    {
+      "station_id": 189,
       "date": "2026-12-03",
       "error": "ReadTimeout"
     }
   ],
   "skipped": {
-    "future_valid_time": 221,
-    "missing_observation": 66,
+    "future_valid_time": 234,
+    "missing_observation": 143,
     "invalid_forecast": 0
   },
   "ensemble_changed": false,
@@ -64,20 +69,20 @@
       "station_id": 184,
       "station": "제주",
       "lead_band": "all",
-      "n": 16,
-      "mae_c": 1.059,
-      "rmse_c": 1.23,
-      "bias_c": -0.426
+      "n": 10,
+      "mae_c": 0.962,
+      "rmse_c": 1.177,
+      "bias_c": -0.6
     },
     {
       "model": "KIMR",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_00_06h",
-      "n": 6,
-      "mae_c": 1.222,
-      "rmse_c": 1.313,
-      "bias_c": -0.135
+      "n": 0,
+      "mae_c": null,
+      "rmse_c": null,
+      "bias_c": null
     },
     {
       "model": "KIMR",
@@ -104,20 +109,20 @@
       "station_id": 185,
       "station": "고산",
       "lead_band": "all",
-      "n": 31,
-      "mae_c": 0.663,
-      "rmse_c": 0.965,
-      "bias_c": -0.355
+      "n": 25,
+      "mae_c": 0.745,
+      "rmse_c": 1.061,
+      "bias_c": -0.416
     },
     {
       "model": "KIMR",
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_00_06h",
-      "n": 13,
-      "mae_c": 0.832,
-      "rmse_c": 1.269,
-      "bias_c": -0.633
+      "n": 7,
+      "mae_c": 1.27,
+      "rmse_c": 1.699,
+      "bias_c": -1.087
     },
     {
       "model": "KIMR",
@@ -184,30 +189,30 @@
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "all",
-      "n": 56,
-      "mae_c": 1.583,
-      "rmse_c": 1.874,
-      "bias_c": -0.952
+      "n": 59,
+      "mae_c": 1.484,
+      "rmse_c": 1.783,
+      "bias_c": -0.885
     },
     {
       "model": "KIMR",
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_00_06h",
-      "n": 20,
-      "mae_c": 2.028,
-      "rmse_c": 2.286,
-      "bias_c": -1.799
+      "n": 21,
+      "mae_c": 1.77,
+      "rmse_c": 2.105,
+      "bias_c": -1.552
     },
     {
       "model": "KIMR",
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_07_24h",
-      "n": 36,
-      "mae_c": 1.336,
-      "rmse_c": 1.599,
-      "bias_c": -0.482
+      "n": 38,
+      "mae_c": 1.325,
+      "rmse_c": 1.578,
+      "bias_c": -0.516
     },
     {
       "model": "KIMR",
@@ -224,60 +229,60 @@
       "station_id": 184,
       "station": "제주",
       "lead_band": "all",
-      "n": 43,
-      "mae_c": 2.506,
-      "rmse_c": 2.776,
-      "bias_c": -2.506
+      "n": 34,
+      "mae_c": 2.807,
+      "rmse_c": 3.006,
+      "bias_c": -2.807
     },
     {
       "model": "KIMG",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_00_06h",
-      "n": 8,
-      "mae_c": 2.067,
-      "rmse_c": 2.218,
-      "bias_c": -2.067
+      "n": 6,
+      "mae_c": 2.41,
+      "rmse_c": 2.475,
+      "bias_c": -2.41
     },
     {
       "model": "KIMG",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_07_24h",
-      "n": 16,
-      "mae_c": 2.891,
-      "rmse_c": 3.048,
-      "bias_c": -2.891
+      "n": 14,
+      "mae_c": 3.111,
+      "rmse_c": 3.216,
+      "bias_c": -3.111
     },
     {
       "model": "KIMG",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_25_48h",
-      "n": 19,
-      "mae_c": 2.367,
-      "rmse_c": 2.746,
-      "bias_c": -2.367
+      "n": 14,
+      "mae_c": 2.673,
+      "rmse_c": 2.997,
+      "bias_c": -2.673
     },
     {
       "model": "KIMG",
       "station_id": 185,
       "station": "고산",
       "lead_band": "all",
-      "n": 48,
-      "mae_c": 1.558,
-      "rmse_c": 1.827,
-      "bias_c": 1.329
+      "n": 52,
+      "mae_c": 1.449,
+      "rmse_c": 1.755,
+      "bias_c": 1.238
     },
     {
       "model": "KIMG",
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_00_06h",
-      "n": 11,
-      "mae_c": 1.072,
-      "rmse_c": 1.308,
-      "bias_c": 0.415
+      "n": 12,
+      "mae_c": 0.977,
+      "rmse_c": 1.246,
+      "bias_c": 0.394
     },
     {
       "model": "KIMG",
@@ -294,10 +299,10 @@
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_25_48h",
-      "n": 19,
-      "mae_c": 1.902,
-      "rmse_c": 2.118,
-      "bias_c": 1.779
+      "n": 22,
+      "mae_c": 1.672,
+      "rmse_c": 1.97,
+      "bias_c": 1.556
     },
     {
       "model": "KIMG",
@@ -344,10 +349,10 @@
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "all",
-      "n": 46,
-      "mae_c": 1.596,
-      "rmse_c": 2.104,
-      "bias_c": -1.395
+      "n": 49,
+      "mae_c": 1.561,
+      "rmse_c": 2.054,
+      "bias_c": -1.372
     },
     {
       "model": "KIMG",
@@ -374,19 +379,19 @@
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_25_48h",
-      "n": 19,
-      "mae_c": 1.525,
-      "rmse_c": 2.028,
-      "bias_c": -1.142
+      "n": 22,
+      "mae_c": 1.455,
+      "rmse_c": 1.922,
+      "bias_c": -1.124
     },
     {
       "model": "KIML",
       "station_id": 184,
       "station": "제주",
       "lead_band": "all",
-      "n": 125,
-      "mae_c": 0.937,
-      "rmse_c": 1.168,
+      "n": 100,
+      "mae_c": 0.936,
+      "rmse_c": 1.114,
       "bias_c": -0.13
     },
     {
@@ -394,29 +399,29 @@
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_00_06h",
-      "n": 20,
-      "mae_c": 1.095,
-      "rmse_c": 1.241,
-      "bias_c": 0.125
+      "n": 14,
+      "mae_c": 1.081,
+      "rmse_c": 1.221,
+      "bias_c": 0.248
     },
     {
       "model": "KIML",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_07_24h",
-      "n": 46,
-      "mae_c": 0.777,
-      "rmse_c": 0.955,
-      "bias_c": -0.265
+      "n": 42,
+      "mae_c": 0.825,
+      "rmse_c": 0.996,
+      "bias_c": -0.275
     },
     {
       "model": "KIML",
       "station_id": 184,
       "station": "제주",
       "lead_band": "lead_25_48h",
-      "n": 59,
-      "mae_c": 1.008,
-      "rmse_c": 1.288,
+      "n": 44,
+      "mae_c": 0.996,
+      "rmse_c": 1.182,
       "bias_c": -0.111
     },
     {
@@ -424,40 +429,40 @@
       "station_id": 185,
       "station": "고산",
       "lead_band": "all",
-      "n": 85,
-      "mae_c": 1.6,
-      "rmse_c": 2.055,
-      "bias_c": 1.216
+      "n": 103,
+      "mae_c": 1.359,
+      "rmse_c": 1.87,
+      "bias_c": 1.038
     },
     {
       "model": "KIML",
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_00_06h",
-      "n": 14,
-      "mae_c": 1.296,
-      "rmse_c": 1.411,
-      "bias_c": 0.156
+      "n": 21,
+      "mae_c": 0.935,
+      "rmse_c": 1.161,
+      "bias_c": 0.16
     },
     {
       "model": "KIML",
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_07_24h",
-      "n": 36,
-      "mae_c": 2.272,
-      "rmse_c": 2.734,
-      "bias_c": 2.054
+      "n": 38,
+      "mae_c": 2.156,
+      "rmse_c": 2.661,
+      "bias_c": 1.95
     },
     {
       "model": "KIML",
       "station_id": 185,
       "station": "고산",
       "lead_band": "lead_25_48h",
-      "n": 35,
-      "mae_c": 1.032,
-      "rmse_c": 1.332,
-      "bias_c": 0.778
+      "n": 44,
+      "mae_c": 0.874,
+      "rmse_c": 1.195,
+      "bias_c": 0.67
     },
     {
       "model": "KIML",
@@ -504,40 +509,40 @@
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "all",
-      "n": 85,
-      "mae_c": 1.852,
-      "rmse_c": 2.188,
-      "bias_c": -0.029
+      "n": 103,
+      "mae_c": 1.638,
+      "rmse_c": 2.009,
+      "bias_c": -0.131
     },
     {
       "model": "KIML",
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_00_06h",
-      "n": 14,
-      "mae_c": 2.554,
-      "rmse_c": 2.67,
-      "bias_c": -0.844
+      "n": 21,
+      "mae_c": 1.903,
+      "rmse_c": 2.227,
+      "bias_c": -0.753
     },
     {
       "model": "KIML",
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_07_24h",
-      "n": 36,
-      "mae_c": 1.682,
-      "rmse_c": 1.959,
-      "bias_c": 0.137
+      "n": 38,
+      "mae_c": 1.627,
+      "rmse_c": 1.913,
+      "bias_c": 0.097
     },
     {
       "model": "KIML",
       "station_id": 189,
       "station": "서귀포",
       "lead_band": "lead_25_48h",
-      "n": 35,
-      "mae_c": 1.747,
-      "rmse_c": 2.197,
-      "bias_c": 0.127
+      "n": 44,
+      "mae_c": 1.52,
+      "rmse_c": 1.981,
+      "bias_c": -0.03
     }
   ],
   "note": "Read-only verification. Do not promote KIM into ensemble weights from this report alone."

@@ -2,21 +2,10 @@
   "recommended_level": 3,
   "consecutive_full_fails": 0,
   "consecutive_fast_ok": 0,
-  "last_run_at": "2026-12-05 14:19",
+  "last_run_at": "2026-12-05 23:10",
   "last_status": "✅ 성공(L3)",
-  "last_action": "L3 정상 수집 (40.9s)",
+  "last_action": "L3 정상 수집 (43.5s)",
   "events": [
-    {
-      "time": "2026-11-23 16:34",
-      "level": 3,
-      "run": "flx_Nx.20261122_12Z",
-      "files": 5,
-      "das_ms": 931,
-      "data_ms": 18499,
-      "result": "SUCCESS",
-      "detail": "1/1격자 수신 (tlml,prectot)",
-      "action": "L1 실패 → L3 자동 강등 복구 성공 (익일 L3 우선 적용)"
-    },
     {
       "time": "2026-11-23 17:36",
       "level": 3,
@@ -335,6 +324,17 @@
       "result": "SUCCESS",
       "detail": "1/1격자 수신 (tlml,prectot)",
       "action": "L3 정상 수집 (40.9s)"
+    },
+    {
+      "time": "2026-12-05 23:10",
+      "level": 3,
+      "run": "flx_Nx.20261205_00Z",
+      "files": 5,
+      "das_ms": 2065,
+      "data_ms": 43528,
+      "result": "SUCCESS",
+      "detail": "1/1격자 수신 (tlml,prectot)",
+      "action": "L3 정상 수집 (43.5s)"
     }
   ]
 }
