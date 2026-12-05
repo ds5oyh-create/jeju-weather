@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings('ignore')
 
 # ==========================================
-# [0. 시크릿 로더 및 v9.14 기본 설정]
+# [0. 시크릿 로더 및 v9.15 기본 설정]
 # ==========================================
 def get_secret_key(key_name, default_val=""):
     val = os.environ.get(key_name, "")
@@ -31,7 +31,7 @@ def get_secret_key(key_name, default_val=""):
         pass
     return default_val
 
-APP_VERSION = "v9.14"
+APP_VERSION = "v9.15"
 KST = timezone(timedelta(hours=9))
 KMA_AUTH_KEY = get_secret_key("KMA_AUTH_KEY", "")
 NASA_USER = get_secret_key("NASA_USER", "")
@@ -2636,7 +2636,7 @@ def _build_hourly_verification_records(df_eval, df_obs_y, eval_candidates, cum_w
     return records
 
 # ==========================================
-# [6. v9.14 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
+# [6. v9.15 통합 파이프라인 (스냅샷전용 학습 · 보간 오염차단 · 웹 Read-Only)]
 # ==========================================
 def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=None, log_cb=None):
     t_pipe_start = time.time()
@@ -4227,7 +4227,7 @@ if "--auto-update" in sys.argv:
     sys.exit(0)
 
 # ==========================================
-# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.14)]
+# [9. 모바일 웹 앱 화면 (Streamlit UI — v9.15)]
 # ==========================================
 import streamlit as st
 
