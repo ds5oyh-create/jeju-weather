@@ -255,11 +255,9 @@ jobs:
                       max_attempts, request_timeout, retry_sleep = 3, (10, 35), 3.0
                   elif scope == "retry_failed":
                       max_attempts, request_timeout, retry_sleep = 4, (10, 40), 3.0
-                  elif model["group"] == "KIMR":
-                      # KIMR has a known slow-response hotspot; allow a longer bounded read timeout.
-                      max_attempts, request_timeout, retry_sleep = 3, (10, 55), 2.0
                   else:
-                      max_attempts, request_timeout, retry_sleep = 3, (8, 35), 3.0
+                      # Match production's longer timeout for KIMR/KIMG/KIML and retry transient gateway errors.
+                      max_attempts, request_timeout, retry_sleep = 3, (8, 55), 2.0
                   for attempt in range(max_attempts):
                       attempt_started = time.monotonic()
                       try:
@@ -272,6 +270,10 @@ jobs:
                                   f"content-type={response.headers.get('Content-Type', 'unknown')}, "
                                   f"server-date={response.headers.get('Date', 'unknown')}"
                               )
+                          if response.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts - 1:
+                              print(f"  {model['name']} / {station['name']} / {variable['code']}: HTTP {response.status_code} on attempt {attempt + 1}; retrying ({attempt + 2}/{max_attempts})")
+                              time.sleep(retry_sleep)
+                              continue
                           break
                       except requests.exceptions.RequestException as exc:
                           attempt_elapsed = time.monotonic() - attempt_started
