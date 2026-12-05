@@ -18,7 +18,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
           python-version: "3.11"
       - name: Install requests
         run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
-      - name: Probe KIMG core and snow fields at all Jeju ASOS stations
+      - name: Probe KIMG core, snow depth and snowfall fields at all Jeju ASOS stations
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           PYTHONUNBUFFERED: "1"
