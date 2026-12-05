@@ -3479,7 +3479,7 @@ def ask_public_weather_ai(question, res, chat_history):
     return answer_weather_rule_based(question, res, dynamic_ctx=dynamic_ctx), fallback_note, scope_label
 
 # ==========================================
-# [7-B. 전체 시스템 헬스 리포트 (배치 7단계 · 웹 4단계 · NASA 경량 정상 판정)]
+# [7-B. 전체 시스템 헬스 리포트 (배치 8단계 · 웹 4단계 · NASA 경량 정상 판정)]
 # ==========================================
 def save_batch_health_report(steps, total_sec, station_count):
     levels = [s.get("level", "ok") for s in steps]
@@ -4068,14 +4068,17 @@ if "--auto-update" in sys.argv:
     else:
         s7_lv, s7_st = "warn", "⏳ 표본수집중(기본값)"
 
+    kimg_lv = "ok" if kimg_ok == 4 else "warn"
+    kimg_st = "정상" if kimg_ok == 4 else (f"부분수신 {kimg_ok}/4" if kimg_ok > 0 else "캐시미수신(모델 자동제외)")
     batch_steps = [
         {"step": "1. 관측소 주소록", "name": "KMA 6.3 공식 AWS 동기화", "level": s1_lv, "status": s1_st, "detail": f"공식 {total_n}개소(ASOS 4 + AWS {aws_ext_cnt}) · 갱신 {aws_upd or '-'}", "latency": f"{aws_sec:.2f}s"},
         {"step": "2. 글로벌 모델", "name": "Open-Meteo 10대 일괄 수집", "level": s2_lv, "status": s2_st, "detail": f"{om_ok}/{total_n}개소 적재 ({om_note})", "latency": f"{om_sec:.2f}s"},
-        {"step": "3. NASA 선행캐시", "name": "GEOS-FP 적응형 수집", "level": s3_lv, "status": s3_st, "detail": nasa_batch_msg[:90], "latency": f"{nasa_batch_sec:.2f}s"},
-        {"step": "4. 기상청 실측", "name": f"전일({yesterday_str_batch}) ASOS+AWS", "level": s4_lv, "status": s4_st, "detail": f"ASOS {asos_ok}/4 · AWS 직접 {aws_dir}/{aws_total} · 보간동결 {aws_int} · 실패 {aws_failed_cnt}", "latency": f"{kma_sec:.2f}s"},
-        {"step": "5. 스냅샷 아카이브", "name": "당일 예보 스냅샷 저장", "level": s5_lv, "status": s5_st, "detail": f"당일 {snap_present_cnt}/{total_n}개소 보관 (신규/병합 {snap_new_cnt}개소)", "latency": "-"},
-        {"step": "6. 가중치 학습", "name": "스냅샷+직접관측 채점", "level": s6_lv, "status": s6_st, "detail": f"직접관측 {direct_ok_cnt}/{total_n} · 당일갱신 {updated_cnt}/{total_n} (예외 {loop_err_cnt}건)", "latency": f"{loop_sec:.2f}s"},
-        {"step": "7. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt} · 최근OOS {last_cal_at}", "latency": "-"}
+        {"step": "3. KIMG 글로벌 모델", "name": "KIMG 기온·강수·적설 4거점 캐시", "level": kimg_lv, "status": kimg_st, "detail": kimg_note[:180], "latency": f"{kimg_sec:.2f}s"},
+        {"step": "4. NASA 선행캐시", "name": "GEOS-FP 적응형 수집", "level": s3_lv, "status": s3_st, "detail": nasa_batch_msg[:90], "latency": f"{nasa_batch_sec:.2f}s"},
+        {"step": "5. 기상청 실측", "name": f"전일({yesterday_str_batch}) ASOS+AWS", "level": s4_lv, "status": s4_st, "detail": f"ASOS {asos_ok}/4 · AWS 직접 {aws_dir}/{aws_total} · 보간동결 {aws_int} · 실패 {aws_failed_cnt}", "latency": f"{kma_sec:.2f}s"},
+        {"step": "6. 스냅샷 아카이브", "name": "당일 예보 스냅샷 저장", "level": s5_lv, "status": s5_st, "detail": f"당일 {snap_present_cnt}/{total_n}개소 보관 (신규/병합 {snap_new_cnt}개소)", "latency": "-"},
+        {"step": "7. 가중치 학습", "name": "스냅샷+직접관측 채점", "level": s6_lv, "status": s6_st, "detail": f"직접관측 {direct_ok_cnt}/{total_n} · 당일갱신 {updated_cnt}/{total_n} (예외 {loop_err_cnt}건)", "latency": f"{loop_sec:.2f}s"},
+        {"step": "8. 임계값 보정", "name": "OOS 4단계 최적 임계값", "level": s7_lv, "status": s7_st, "detail": f"{g_th_after.get('mode','-')} · 표본 {g_th_after.get('days',0)}/{CAL_MIN_DAYS}일 · 강수 {g_th_after.get('wet_hours',0)}h{th_f1_txt} · 최근OOS {last_cal_at}", "latency": "-"}
     ]
     total_batch_sec = time.time() - t_all0
     rep_saved = save_batch_health_report(batch_steps, total_batch_sec, total_n)
