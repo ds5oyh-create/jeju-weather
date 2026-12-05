@@ -146,6 +146,11 @@ def probe_kim(session, report):
         "KIMG": ("굿찬", 42.9017, 140.7589),
         "KIML": ("제주", 33.3868, 126.8802),
     }
+    # KMA model metadata also publishes the standard GRIB-style aliases SNOD/SNOC/SNOL.
+    # Test these alongside the descriptive NC names found in the PDF; case is significant.
+    candidates = sorted(set(candidates) | {"SNOD", "SNOC", "SNOL"})
+    report["kim"]["candidate_variables_tested"] = candidates
+    record("kim_variable_candidates_tested", candidates=candidates)
     for model, nwp in KIM_MODELS:
         station, lat, lon = kim_locations[model]
         for variable in candidates:
@@ -207,6 +212,12 @@ def probe_kim(session, report):
                         item["value_min"] = min(valid_rows)
                         item["value_max"] = max(valid_rows)
                         item["valid_payload_hint"] = True
+                        break
+                    # An explicit missing-variable response is model/field metadata,
+                    # not a transient cycle-availability failure. Do not retry older cycles.
+                    if re.search(r"variable\\s+not\\s+found|unknown\\s+variable|invalid\\s+variable", body, re.I):
+                        item["variable_not_found"] = True
+                        item["failed_cycle_utc"] = cycle
                         break
                 except Exception as exc:
                     item.setdefault("attempts", []).append({
