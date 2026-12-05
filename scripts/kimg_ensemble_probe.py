@@ -6,7 +6,6 @@ import os
 import re
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -115,32 +114,29 @@ def main():
         "created_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "cycles": cycles, "results": [],
     }
-    jobs = [(st, var, cycle) for st in STATIONS for var in VARIABLES for cycle in cycles[:1]]
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = {pool.submit(probe_one, st, var, cycle, key): (st, var, cycle)
-                   for st, var, cycle in jobs}
-        for i, future in enumerate(as_completed(futures), 1):
-            st, var, cycle = futures[future]
-            try:
-                item = future.result()
-            except Exception as exc:
-                item = {"station": st["name"], "variable": var,
-                        "cycle": cycle, "status": "EXCEPTION",
-                        "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
-            report["results"].append(item)
-            rows = item.get("rows", [])
-            vals = [x["value"] for x in rows]
-            print(json.dumps({
-                "station": st["name"], "variable": var, "cycle": cycle,
-                "status": item["status"], "row_count": len(rows),
-                "first": rows[0] if rows else None,
-                "last": rows[-1] if rows else None,
-                "min": min(vals) if vals else None,
-                "max": max(vals) if vals else None,
-                "grid_distance_km": item.get("grid_distance_km"),
-                "attempts": item.get("attempts", []),
-            }, ensure_ascii=False), flush=True)
-            print(f"PROGRESS {i}/{len(jobs)}", flush=True)
+    jobs = [(st, var, cycles[0]) for st in STATIONS for var in VARIABLES]
+    # Sequential requests reduce pressure on the KMA API and make failures attributable.
+    for i, (st, var, cycle) in enumerate(jobs, 1):
+        try:
+            item = probe_one(st, var, cycle, key)
+        except Exception as exc:
+            item = {"station": st["name"], "variable": var,
+                    "cycle": cycle, "status": "EXCEPTION",
+                    "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+        report["results"].append(item)
+        rows = item.get("rows", [])
+        vals = [x["value"] for x in rows]
+        print(json.dumps({
+            "station": st["name"], "variable": var, "cycle": cycle,
+            "status": item["status"], "row_count": len(rows),
+            "first": rows[0] if rows else None,
+            "last": rows[-1] if rows else None,
+            "min": min(vals) if vals else None,
+            "max": max(vals) if vals else None,
+            "grid_distance_km": item.get("grid_distance_km"),
+            "attempts": item.get("attempts", []),
+        }, ensure_ascii=False), flush=True)
+        print(f"PROGRESS {i}/{len(jobs)}", flush=True)
     report["summary"] = {
         "passed": sum(1 for x in report["results"] if x["status"] == "PASS"),
         "failed": sum(1 for x in report["results"] if x["status"] != "PASS"),
