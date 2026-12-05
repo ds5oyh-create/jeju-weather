@@ -22,6 +22,9 @@ STATIONS = [
 VARIABLES = {
     "t2m": {"role": "temperature", "unit": "K"},
     "prec_acc": {"role": "precip_accumulation", "unit": "kg/m2"},
+    "snowd": {"role": "snow_depth", "unit": "m"},
+    "snowc_acc": {"role": "convective_snow_accumulation", "unit": "kg/m2"},
+    "snowl_acc": {"role": "large_scale_snow_accumulation", "unit": "kg/m2"},
 }
 
 
@@ -71,7 +74,7 @@ def probe_one(station, variable, cycle, key):
     attempts = []
     for attempt in range(1, 3):
         try:
-            response = requests.get(ENDPOINT, params=params, timeout=(8, 35))
+            response = requests.get(ENDPOINT, params=params, timeout=(8, 45))
             body = response.text or ""
             rows = parse_rows(body, cycle)
             errors = [x.strip() for x in body.splitlines()
