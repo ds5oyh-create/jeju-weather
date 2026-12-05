@@ -1114,7 +1114,7 @@ def fetch_kimg_cache_for_station(stn_info):
         return pd.DataFrame(), f"KIMG 캐시 파싱 실패({str(exc)[:60]})"
 
 
-_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2","rain":"RAIN"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2","rain":"RAIN"}}}
+_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2"}}}  # RAIN 누적/리셋 의미 검증 전까지 KIMR/KIML은 기온만 투입
 _KIM_REGIONAL_CACHE_FILES={"kimr":KIMR_LATEST_CACHE_FILE,"kiml":KIML_LATEST_CACHE_FILE}
 
 def _kim_regional_fetch_variable(model_key,station,variable,cycle):
@@ -1145,11 +1145,9 @@ def _kim_regional_build_hourly(model_key,rows_by_var):
  out=pd.DataFrame(index=hourly_idx);temp=series_map.get("T2");rain=series_map.get("RAIN")
  if temp is not None and len(temp.dropna())>=12:out[f"temperature_2m_{model_key}"]=temp.reindex(hourly_idx).interpolate(method="time",limit=3,limit_direction="both")-273.15
  else:out[f"temperature_2m_{model_key}"]=np.nan
- if rain is not None:
-  rate=_kimg_accumulation_rate(rain.clip(lower=0.0))
-  out[f"precipitation_{model_key}"]=rate.reindex(hourly_idx,method="ffill",tolerance=pd.Timedelta(hours=3)).clip(lower=0.0)
- else:out[f"precipitation_{model_key}"]=np.nan
- out[f"precipitation_probability_{model_key}"]=estimate_prob_from_rain(out[f"precipitation_{model_key}"])
+ # KIMR/KIML RAIN은 누적/리셋 규칙과 관측 검증 표본이 부족하므로 생산 강수 입력에서 제외한다.
+ out[f"precipitation_{model_key}"]=np.nan
+ out[f"precipitation_probability_{model_key}"]=np.nan
  out[f"wind_speed_10m_{model_key}"]=np.nan
  return out
 
@@ -1185,6 +1183,12 @@ def prefetch_kim_regional_cache(model_key):
  if failures:note+=" ("+" / ".join(failures[:3])+")"
  return time.time()-t0,len(payload_stations),note
 
+def _mask_unverified_kim_regional_precipitation(df,model_key):
+ out=df.copy()
+ for col in (f"precipitation_{model_key}",f"precipitation_probability_{model_key}"):
+  if col in out.columns:out[col]=np.nan
+ return out
+
 def fetch_kim_regional_cache_for_station(model_key,stn_info):
  path=_KIM_REGIONAL_CACHE_FILES.get(model_key)
  if not path:return pd.DataFrame(),f"지원하지 않는 KIM 모델: {model_key}"
@@ -1201,6 +1205,7 @@ def fetch_kim_regional_cache_for_station(model_key,stn_info):
  if not item:return pd.DataFrame(),f"{model_key.upper()} {best_name} 거점 캐시 없음"
  try:
   idx=pd.to_datetime(item["times"]);df=pd.DataFrame({c:pd.to_numeric(v,errors="coerce") for c,v in item.get("data",{}).items()},index=idx)
+  df=_mask_unverified_kim_regional_precipitation(df,model_key)  # 이전 버전 캐시의 강수값도 차단
   return df,f"{model_key.upper()} {best_name} 거점 매핑({best_dist:.1f}km,{age_h:.1f}h)"
  except Exception as exc:return pd.DataFrame(),f"{model_key.upper()} 캐시 파싱 실패({str(exc)[:60]})"
 
@@ -4093,17 +4098,17 @@ def run_self_tests():
     _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored"])
     kim_rows_test={"T2":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":273.15+i*0.1} for i in range(25)],"RAIN":[{"valid_time":(datetime(2026,12,1)+timedelta(hours=i)).strftime("%Y%m%d%H"),"value":float(i)*0.1} for i in range(25)]}
     kimr_df_test=_kim_regional_build_hourly("kimr",kim_rows_test)
-    _check("KIMR 기온·누적강수 변환 및 KST 시각",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and kimr_df_test["precipitation_kimr"].notna().sum()>=12)
+    _check("KIMR 기온 변환 및 미검증 강수 차단",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and kimr_df_test["precipitation_kimr"].isna().all() and kimr_df_test["precipitation_probability_kimr"].isna().all())
     kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
-    _check("KIML 기온·누적강수 독립 변환",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and kiml_df_test["precipitation_probability_kiml"].notna().sum()>=12)
+    _check("KIML 기온 변환 및 미검증 강수 차단",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and kiml_df_test["precipitation_kiml"].isna().all() and kiml_df_test["precipitation_probability_kiml"].isna().all())
     kim_ens_input = pd.DataFrame({
-        "temperature_2m_kimr":[0.0],"precipitation_kimr":[1.0],"precipitation_probability_kimr":[65.0],"wind_speed_10m_kimr":[np.nan],
+        "temperature_2m_kimr":[0.0],"precipitation_kimr":[np.nan],"precipitation_probability_kimr":[np.nan],"wind_speed_10m_kimr":[np.nan],
         "temperature_2m_kimg":[2.0],"precipitation_kimg":[2.0],"precipitation_probability_kimg":[80.0],"wind_speed_10m_kimg":[np.nan],
-        "temperature_2m_kiml":[4.0],"precipitation_kiml":[3.0],"precipitation_probability_kiml":[95.0],"wind_speed_10m_kiml":[np.nan]
+        "temperature_2m_kiml":[4.0],"precipitation_kiml":[np.nan],"precipitation_probability_kiml":[np.nan],"wind_speed_10m_kiml":[np.nan]
     },index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
     kim_ens_weights={"kimr":2.33,"kimg":2.34,"kiml":2.33}
     kim_ens_out=_synthesize_ensemble_df(kim_ens_input,list(kim_ens_weights),kim_ens_weights,{},DEFAULT_THRESHOLDS)
-    _check("KIM 3종의 기온·강수·강수확률 실제 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==3)
+    _check("KIM 3종 기온 기여 + 검증된 KIMG만 강수 앙상블 기여",abs(kim_ens_out["Ensemble_Temp"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Rain"].iloc[0]-2.0)<1e-6 and abs(kim_ens_out["Ensemble_Prob"].iloc[0]-80.0)<1e-6 and kim_ens_out["Rain_Total_Models"].iloc[0]==1)
     kim_ens_missing=kim_ens_input.copy()
     kim_ens_missing["precipitation_kimr"]=np.nan
     kim_ens_missing["precipitation_probability_kimr"]=np.nan
