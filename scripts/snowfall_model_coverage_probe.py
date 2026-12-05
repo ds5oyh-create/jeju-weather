@@ -104,11 +104,12 @@ def parse_kim_variables(pdf_bytes):
             context = " | ".join(x.strip() for x in lines[max(0, i-1):min(len(lines), i+2)] if x.strip())
             hits.append(context[:500])
     candidates = set()
+    # KMA's PDF places the variable identifier after its English description,
+    # e.g. "Large scale snowfall amount snowl_acc surface" and "Snow Depth snowd surface".
     for line in lines:
-        if re.search(r"적설|신적설|강설|snow.?depth|snowfall|snow mass", line, re.I):
-            m = re.match(r"^\s*([A-Za-z][A-Za-z0-9_]{0,19})\s{1,}", line)
-            if m:
-                candidates.add(m.group(1))
+        if re.search(r"snowfall|snow depth|snow amount|강설|적설|신적설", line, re.I):
+            for match in re.finditer(r"\b(snow[a-z0-9_]{0,19})\s+surface\b", line, re.I):
+                candidates.add(match.group(1))
     return sorted(candidates), "\n".join(hits[:50]), None
 
 def probe_kim(session, report):
@@ -152,12 +153,28 @@ def probe_kim(session, report):
                 body = response.text or ""
                 item["http_status"] = response.status_code
                 item["body_preview"] = body[:450]
-                item["valid_payload_hint"] = (
-                    response.status_code == 200
-                    and bool(body.strip())
-                    and "Variable not found" not in body
-                    and "Error" not in body[:250]
-                )
+                item["body_tail"] = body[-1200:]
+                valid_rows = []
+                for line in body.splitlines():
+                    fields = line.strip().split()
+                    if len(fields) < 6 or fields[0].startswith("#"):
+                        continue
+                    try:
+                        row_cycle = fields[0]
+                        lead = int(fields[1])
+                        valid_time = fields[2]
+                        lon, lat, value = map(float, fields[3:6])
+                    except (ValueError, OverflowError):
+                        continue
+                    if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
+                        and lead >= 0 and -180 <= lon <= 180 and -90 <= lat <= 90
+                        and abs(value) < 1.0e19):
+                        valid_rows.append(value)
+                item["valid_row_count"] = len(valid_rows)
+                item["sample_values"] = valid_rows[:5]
+                item["value_min"] = min(valid_rows) if valid_rows else None
+                item["value_max"] = max(valid_rows) if valid_rows else None
+                item["valid_payload_hint"] = response.status_code == 200 and bool(valid_rows)
             except Exception as exc:
                 item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
             report["kim"]["probes"].append(item)
@@ -167,7 +184,9 @@ def probe_kim(session, report):
 
 def probe_nasa(session, report):
     dataset = f"{NASA_BASE}/tavg1_2d_lnd_Nx.latest"
-    item = {"dataset": dataset, "variables": ["SNODP", "PRECSNO", "SNOMAS"]}
+    # This land diagnostic collection declares snodp and snomas in lowercase.
+    # PRECSNO is not assumed to exist in this collection; snowfall flux is a separate field search.
+    item = {"dataset": dataset, "variables": ["snodp", "snomas"]}
     try:
         das = session.get(dataset + ".das", timeout=(8, 20))
         item["das_http_status"] = das.status_code
@@ -175,7 +194,7 @@ def probe_nasa(session, report):
         if das.status_code == 200:
             declared = []
             for var in item["variables"]:
-                if re.search(rf"^\s*{var}\s*\{{", das.text, re.M):
+                if re.search(rf"^\s*{var}\s*\{{", das.text, re.M | re.I):
                     declared.append(var)
             item["declared_variables"] = declared
             if declared:
