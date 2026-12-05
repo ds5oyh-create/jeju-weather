@@ -262,7 +262,7 @@ def probe_kimg_snow_leads(session, report):
                 rows = []
                 for line in body.splitlines():
                     match = re.match(
-                        r"^\\s*(\\d{10})\\s+(\\d{10})\\s+\\d+\\s+\\d+\\s+([-+0-9.eE]+)\\s+(.+?)\\s*$",
+                        r"^\s*(\d{10})\s+(\d{10})\s+\d+\s+\d+\s+([-+0-9.eE]+)\s+(.+?)\s*$",
                         line,
                     )
                     if not match or line.lstrip().startswith("#"):
@@ -279,7 +279,7 @@ def probe_kimg_snow_leads(session, report):
                     "http_status": response.status_code,
                     "rows": rows,
                     "api_errors": [x.strip() for x in body.splitlines()
-                                   if re.search(r"#\\s*ERROR\\s*:", x, re.I)],
+                                   if re.search(r"#\s*ERROR\s*:", x, re.I)],
                 })
             except Exception as exc:
                 item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
