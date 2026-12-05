@@ -179,9 +179,23 @@ def probe_kim(session, report):
                         if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
                             and abs(value) < 1.0e19):
                             valid_rows.append(value)
+                    nonempty_lines = [line.strip() for line in body.splitlines() if line.strip()]
+                    data_like_lines = [
+                        line for line in nonempty_lines
+                        if re.match(r"^\\s*\\d{8,14}\\s+", line)
+                    ]
+                    error_lines = [
+                        line for line in nonempty_lines
+                        if re.search(r"#\\s*(ERROR|WARNING)\\s*:", line, re.I)
+                    ]
                     attempt = {
                         "cycle_utc": cycle, "http_status": response.status_code,
-                        "body_preview": body[:300], "valid_row_count": len(valid_rows),
+                        "body_preview": body[:500],
+                        "response_line_count": len(nonempty_lines),
+                        "data_like_line_count": len(data_like_lines),
+                        "data_line_samples": data_like_lines[:12],
+                        "error_lines": error_lines[:12],
+                        "valid_row_count": len(valid_rows),
                         "sample_values": valid_rows[:5],
                         "value_min": min(valid_rows) if valid_rows else None,
                         "value_max": max(valid_rows) if valid_rows else None,
