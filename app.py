@@ -2605,7 +2605,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
     active_models, model_max_hours, prob_source_map = {}, {}, {}
     om_keys = [k for k in MODELS.keys() if k not in ("nasa_geos_fp", "kimg")]
     if progress_cb:
-        progress_cb(20, "🌍 [1/3] Open-Meteo 10대 최신 예보 로드 중...")
+        progress_cb(20, "🌍 [1/4] Open-Meteo 10대 최신 예보 로드 중...")
 
     om_past_days = 0
     t_om0 = time.time()
@@ -2639,7 +2639,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         }
 
     if progress_cb:
-        progress_cb(55, "🛰️ [2/3] NASA 배치캐시(0ms) 및 배치 고정 가중치·임계값 적용 중...")
+        progress_cb(55, "🛰️ [2/4] NASA·KIMG 배치캐시(0ms) 및 배치 고정 가중치·임계값 적용 중...")
     nasa_sec, nasa_note, nasa_loaded, nasa_level, nasa_status_code = 0.0, "-", False, 0, "MISSING"
     df_nasa, nasa_sec, nasa_note, nasa_has_rain, nasa_level, nasa_status_code = fetch_nasa_geos_cache_only(
         stn_info["lat"], stn_info["lon"]
@@ -2924,7 +2924,7 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
         )
 
     if progress_cb:
-        progress_cb(90, "✨ [3/3] 영점 보정 및 가중 합의 4단계 행동신호 합성 중...")
+        progress_cb(90, "✨ [4/4] 영점 보정 및 가중 합의 4단계 행동신호 합성 중...")
 
     df_synth = _synthesize_ensemble_df(df_mod, list(active_models.keys()), cum_weights, metrics, active_thresholds)
     df_future_all = df_synth[df_synth.index >= now_kst.replace(minute=0, second=0, microsecond=0)].dropna(subset=['Ensemble_Temp'])
@@ -4289,7 +4289,10 @@ with tab_forecast:
             if EMERGENCY_BEST_MATCH_KEY in result.get("active_models", {}):
                 m_mode = "비상표시(best_match)"
             else:
-                m_mode = f"11대(NASA L{result['nasa_level']} 포함)" if result.get("nasa_loaded") else "10대(NASA 제외)"
+                active_count = len(result.get("active_models", {}))
+                nasa_mode = f"NASA L{result['nasa_level']}" if result.get("nasa_loaded") else "NASA 제외"
+                kimg_mode = "KIMG 포함" if "kimg" in result.get("active_models", {}) else "KIMG 캐시 미수신"
+                m_mode = f"{active_count}개 모델({nasa_mode} · {kimg_mode})"
             status_box.update(
                 label=f"✅ [{selected_region}] {m_mode} 완료! (총 {tm['total']:.2f}s — OM {tm['om']:.2f}s / NASA 0.00s / KMA 0.00s)",
                 state="complete", expanded=False
