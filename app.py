@@ -4361,7 +4361,7 @@ with tab_forecast:
                 m_lbl = f"{MODELS[mc]['name']} ({m_hrs}h)" if m_hrs > 0 else f"{MODELS[mc]['name']} (미수신)"
 
             st_lbl = f"✅ 채점({me.get('eval_hours',0)}h·{p_src})" if is_scored else "⏸️ 제외(가중치 동결)"
-            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else "중립(L2/L3)"
+            w_txt = f"±{me['wind_mae']:.1f}m/s" if me.get("has_wind", True) else ("중립(KIMG·풍속 미수신)" if mc == "kimg" else "중립(L2/L3)")
             score_rows.append({
                 "순위": f"{rk}위",
                 "기상 모델(예보범위)": m_lbl,
