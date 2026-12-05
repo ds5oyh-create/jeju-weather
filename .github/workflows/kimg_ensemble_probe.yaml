@@ -40,6 +40,7 @@ jobs:
         run: |
           python -m py_compile scripts/kimg_ensemble_probe.py
           python -u scripts/kimg_ensemble_probe.py
+          python -u app.py --kimg-cache-transform kimg_ensemble_probe.json
       - name: Upload probe report
         if: always()
         uses: actions/upload-artifact@v4
