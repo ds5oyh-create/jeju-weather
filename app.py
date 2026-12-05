@@ -1114,12 +1114,90 @@ def fetch_kimg_cache_for_station(stn_info):
         return pd.DataFrame(), f"KIMG 캐시 파싱 실패({str(exc)[:60]})"
 
 
-_KIM_REGIONAL_CONFIG={"kimr":{"group":"KIMR","hf2":"24","hf_int":"1","distance_limit_km":12.0,"variables":{"temperature":"T2","rain":"RAIN"}},"kiml":{"group":"KIML","hf2":"48","hf_int":"1","distance_limit_km":5.0,"variables":{"temperature":"T2","rain":"RAIN"}}}  # RAIN 원시 누적값을 시간별 차분으로 변환해 강수량·확률에 반영
+_KIM_REGIONAL_STANDARD_ENDPOINT="https://apihub.kma.go.kr/api/typ06/cgi-bin/url/nph-kim_nc_pt_txt2_std"
+_KIM_REGIONAL_CONFIG={
+ "kimr":{"group":"KIMR","nwp":"R030","hf2":24,"hf_int":1,"distance_limit_km":12.0,"variables":{"temperature":"T2","rain":"RAIN"}},
+ "kiml":{"group":"KIML","nwp":"L010","hf2":48,"hf_int":1,"distance_limit_km":5.0,"variables":{"temperature":"T2","rain":"RAIN"}}
+}  # RAIN 원시 누적장 의미는 유지하고, 표준화 NC 지점 API에서 시간별 원시값을 수집
 _KIM_REGIONAL_CACHE_FILES={"kimr":KIMR_LATEST_CACHE_FILE,"kiml":KIML_LATEST_CACHE_FILE}
+
+def _kim_regional_parse_standard_rain(body,model_key,station,cycle,lead):
+ """표준화 NC 응답에서 요청한 RAIN 예보시각과 격자 좌표를 검증해 기존 내부 행 형식으로 변환."""
+ cfg=_KIM_REGIONAL_CONFIG[model_key]
+ expected=(datetime.strptime(cycle,"%Y%m%d%H")+timedelta(hours=int(lead))).strftime("%Y%m%d%H")
+ grid=None
+ matches=[]
+ for line in (body or "").splitlines():
+  grid_match=re.search(r"Lon\s*=\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*,\s*Lat\s*=\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))",line,re.I)
+  if grid_match:
+   try:grid=(float(grid_match.group(1)),float(grid_match.group(2)))
+   except (TypeError,ValueError):pass
+  fields=line.split()
+  if len(fields)<6 or not re.fullmatch(r"\d{10}",fields[0]):continue
+  try:
+   row_cycle=fields[0];valid_time=fields[1];varno=int(fields[2]);level=int(fields[3]);value=float(fields[4]);name=" ".join(fields[5:])
+  except (TypeError,ValueError,OverflowError):continue
+  if row_cycle!=cycle or valid_time!=expected or "RAIN" not in name.upper():continue
+  if not math.isfinite(value) or value<0.0 or value>=1.0e19:continue
+  matches.append({"cycle":row_cycle,"valid_time":valid_time,"varno":varno,"level":level,"value":value,"name":name})
+ if not matches:return None,f"요청 예보시각 {expected}의 RAIN 행 없음"
+ if len(matches)!=1:return None,f"요청 예보시각 RAIN 행 중복({len(matches)}개)"
+ if grid is None:return None,"응답 격자 좌표 누락"
+ grid_lon,grid_lat=grid
+ if not (-180.0<=grid_lon<=180.0 and -90.0<=grid_lat<=90.0):return None,"응답 격자 좌표 범위 오류"
+ distance=calc_distance_km(float(station["lat"]),float(station["lon"]),grid_lat,grid_lon)
+ if distance>cfg["distance_limit_km"]:return None,f"최근접 격자거리 초과({distance:.2f}km)"
+ match=matches[0]
+ return {"cycle":cycle,"lead":int(lead),"valid_time":match["valid_time"],"lon":grid_lon,"lat":grid_lat,"value":match["value"]},""
+
+def _kim_regional_fetch_standard_rain(model_key,station,cycle):
+ """표준화 NC 지점 API의 hf별 RAIN 값을 수집한다. 누적/시간강수 변환은 기존 후처리에 맡긴다."""
+ cfg=_KIM_REGIONAL_CONFIG[model_key]
+ leads=range(0,int(cfg["hf2"])+1)
+ total_leads=len(leads)
+ def fetch_lead(lead):
+  params={
+   "group":cfg["group"],"nwp":cfg["nwp"],"data":"U","name":"RAIN",
+   "tmfc":cycle,"hf":str(lead),"disp":"A","help":"0",
+   "lat":f'{float(station["lat"]):.5f}',"lon":f'{float(station["lon"]):.5f}',
+   "authKey":KMA_AUTH_KEY
+  }
+  last_error=""
+  for attempt in range(2):
+   try:
+    response=_get_kma_session().get(_KIM_REGIONAL_STANDARD_ENDPOINT,params=params,timeout=(8,35))
+    body=response.text or ""
+    if response.status_code==200:
+     row,parse_error=_kim_regional_parse_standard_rain(body,model_key,station,cycle,lead)
+     if row is not None:return int(lead),row,""
+     last_error=f"응답 파싱: {parse_error}"
+    else:last_error=f"HTTP {response.status_code}"
+   except requests.RequestException as exc:
+    last_error=f"{type(exc).__name__}: {str(exc)[:100]}"
+   if attempt==0:time.sleep(0.5)
+  return int(lead),None,last_error or "유효 자료 없음"
+ rows_by_lead={}
+ failures=[]
+ with ThreadPoolExecutor(max_workers=3) as pool:
+  futures=[pool.submit(fetch_lead,lead) for lead in leads]
+  for future in as_completed(futures):
+   try:
+    lead,row,error=future.result()
+    if row is not None:rows_by_lead[lead]=row
+    else:failures.append(f"{lead}h:{error}")
+   except Exception as exc:
+    failures.append(f"lead 예외:{type(exc).__name__}:{str(exc)[:80]}")
+ rows=[rows_by_lead[lead] for lead in sorted(rows_by_lead)]
+ if not rows:return [],f"표준화 NC RAIN 유효 응답 0/{total_leads}시간; "+" / ".join(failures[:2])
+ warning=""
+ if failures:warning=f"표준화 NC RAIN {len(rows)}/{total_leads}시간 수신, 누락 {len(failures)}시간"
+ return rows,warning
 
 def _kim_regional_fetch_variable(model_key,station,variable,cycle):
  cfg=_KIM_REGIONAL_CONFIG[model_key]
- params={"group":cfg["group"],"data":"U","vars":variable,"hf1":"0","hf2":cfg["hf2"],"hf_int":cfg["hf_int"],"tmfc":cycle,"lon":f'{station["lon"]:.5f}',"lat":f'{station["lat"]:.5f}',"authKey":KMA_AUTH_KEY}
+ if variable=="RAIN":
+  return _kim_regional_fetch_standard_rain(model_key,station,cycle)
+ params={"group":cfg["group"],"data":"U","vars":variable,"hf1":"0","hf2":str(cfg["hf2"]),"hf_int":str(cfg["hf_int"]),"tmfc":cycle,"lon":f'{station["lon"]:.5f}',"lat":f'{station["lat"]:.5f}',"authKey":KMA_AUTH_KEY}
  last_error=""
  for attempt in range(3):
   try:
@@ -1177,7 +1255,9 @@ def prefetch_kim_regional_cache(model_key):
    rows_by_var={};errs=[]
    for variable in _KIM_REGIONAL_CONFIG[model_key]["variables"].values():
     rows,err=_kim_regional_fetch_variable(model_key,station,variable,cycle)
-    if rows:rows_by_var[variable]=rows
+    if rows:
+     rows_by_var[variable]=rows
+     if err:errs.append(f"{station['name']}/{variable}:{err}")
     else:errs.append(f"{station['name']}/{variable}:{err}")
    hourly=_kim_regional_build_hourly(model_key,rows_by_var)
    if hourly is None:return station["name"],None,errs or [f"{station['name']}:유효자료 없음"]
@@ -4118,6 +4198,13 @@ def run_self_tests():
     _check("KIMR 기온·시간별 강수량 및 확률 변환",kimr_df_test is not None and kimr_df_test.index[0]==pd.Timestamp("2026-12-01 09:00:00") and kimr_df_test["temperature_2m_kimr"].notna().sum()>=12 and abs(kimr_df_test["precipitation_kimr"].iloc[1]-0.1)<1e-6 and kimr_df_test["precipitation_probability_kimr"].iloc[1]==40.0)
     kiml_df_test=_kim_regional_build_hourly("kiml",kim_rows_test)
     _check("KIML 기온·시간별 강수량 및 확률 변환",kiml_df_test is not None and kiml_df_test["temperature_2m_kiml"].notna().sum()>=12 and abs(kiml_df_test["precipitation_kiml"].iloc[1]-0.1)<1e-6 and kiml_df_test["precipitation_probability_kiml"].iloc[1]==40.0)
+    std_station={"lat":33.5141,"lon":126.5297}
+    std_body="# Lon = 126.52970, Lat = 33.51410\n2026120100 2026120101 17 0 0.75 RAIN(mm)\n"
+    std_row,std_err=_kim_regional_parse_standard_rain(std_body,"kimr",std_station,"2026120100",1)
+    _check("KIMR 표준화 NC RAIN 행·예보시각·격자 파싱",std_row is not None and not std_err and std_row["value"]==0.75 and std_row["valid_time"]=="2026120101" and std_row["lead"]==1)
+    bad_time_row,bad_time_err=_kim_regional_parse_standard_rain(std_body,"kimr",std_station,"2026120100",2)
+    _check("표준화 NC RAIN 요청 리드타임 불일치 거부",bad_time_row is None and bool(bad_time_err))
+    _check("KIMR/KIML 표준화 NC 모델 코드와 예보범위",_KIM_REGIONAL_CONFIG["kimr"]["nwp"]=="R030" and _KIM_REGIONAL_CONFIG["kiml"]["nwp"]=="L010" and _KIM_REGIONAL_CONFIG["kimr"]["hf2"]==24 and _KIM_REGIONAL_CONFIG["kiml"]["hf2"]==48)
     reset_rain=pd.Series([0.0,1.0,0.2,0.7],index=pd.date_range("2026-12-01 00:00",periods=4,freq="h"))
     reset_hourly=_kim_regional_hourly_rain_from_accumulation(reset_rain)
     _check("KIM RAIN 누적 리셋 구간 시간별 차분 처리",abs(reset_hourly.iloc[1]-1.0)<1e-6 and abs(reset_hourly.iloc[2]-0.2)<1e-6 and abs(reset_hourly.iloc[3]-0.5)<1e-6)
