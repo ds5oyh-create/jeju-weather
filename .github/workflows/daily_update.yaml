@@ -33,17 +33,17 @@ jobs:
       - name: 3. 필수 라이브러리 설치
         run: pip install requests pandas numpy
 
-      - name: 4. KIMG 통합 문법·회귀 자체검사
+      - name: 4. KIMR·KIMG·KIML 통합 문법·회귀 자체검사
         run: |
           python -m py_compile app.py
           python -u app.py --self-test
 
-      - name: 5. KIM API 30 기온 예보 수집 (별도 데이터셋 · 앙상블 미반영)
+      - name: 5. KIM 원시 예보 참고자료 수집 및 별도 검증 데이터 갱신
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
         run: PYTHONUNBUFFERED=1 python -u scripts/kma_kim_ingest.py
 
-      - name: 6. KIMG 포함 제주 앙상블·스냅샷·가중치·임계값·NASA 배치 갱신
+      - name: 6. KIMR·KIMG·KIML 3종 포함 제주 앙상블·스냅샷·가중치·임계값·NASA 배치 갱신
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
           NASA_USER: ${{ secrets.NASA_USER }}
