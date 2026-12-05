@@ -19,10 +19,11 @@ import requests
 KST = timezone(timedelta(hours=9))
 OUT = Path("snowfall_diagnostic_report.json")
 STATIONS = [
-    ("제주", 33.5141, 126.5297),
-    ("고산", 33.2938, 126.1628),
-    ("성산", 33.3868, 126.8802),
-    ("서귀포", 33.2461, 126.5653),
+    ("삿포로", 43.0618, 141.3545),
+    ("아사히카와", 43.7706, 142.3650),
+    ("굿찬", 42.9017, 140.7589),
+    ("왓카나이", 45.4156, 141.6730),
+    ("제주_대조", 33.5141, 126.5297),
 ]
 OPEN_METEO_MODELS = [
     "ecmwf_ifs025", "ecmwf_ifs", "ecmwf_aifs025_single", "gfs_seamless",
@@ -54,7 +55,7 @@ def probe_open_meteo(session, report):
                 "latitude": lat, "longitude": lon,
                 "hourly": ",".join(variables),
                 "models": model, "timezone": "Asia/Seoul",
-                "forecast_days": 2,
+                "past_days": 1, "forecast_days": 2,
             }
             item = {"model": model, "station": name}
             try:
@@ -139,47 +140,65 @@ def probe_kim(session, report):
 
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     latest = now.replace(hour=(now.hour // 6) * 6)
-    cycle = latest.strftime("%Y%m%d%H")
+    cycles = [(latest - timedelta(hours=6 * i)).strftime("%Y%m%d%H") for i in range(3)]
+    kim_locations = {
+        "KIMR": ("제주", 33.3868, 126.8802),
+        "KIMG": ("굿찬", 42.9017, 140.7589),
+        "KIML": ("제주", 33.3868, 126.8802),
+    }
     for model, nwp in KIM_MODELS:
+        station, lat, lon = kim_locations[model]
         for variable in candidates:
-            item = {"model": model, "nwp": nwp, "variable": variable, "cycle_utc": cycle}
-            params = {
-                "group": model, "nwp": nwp, "data": "U", "name": variable,
-                "tmfc": cycle, "hf": "0", "disp": "A", "help": "1",
-                "lat": "33.3868", "lon": "126.8802", "authKey": key,
-            }
-            try:
-                response = session.get(KIM_POINT, params=params, timeout=(10, 35))
-                body = response.text or ""
-                item["http_status"] = response.status_code
-                item["body_preview"] = body[:450]
-                item["body_tail"] = body[-1200:]
-                valid_rows = []
-                for line in body.splitlines():
-                    fields = line.strip().split()
-                    if len(fields) < 6 or fields[0].startswith("#"):
-                        continue
-                    try:
-                        row_cycle = fields[0]
-                        lead = int(fields[1])
-                        valid_time = fields[2]
-                        lon, lat, value = map(float, fields[3:6])
-                    except (ValueError, OverflowError):
-                        continue
-                    if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
-                        and lead >= 0 and -180 <= lon <= 180 and -90 <= lat <= 90
-                        and abs(value) < 1.0e19):
-                        valid_rows.append(value)
-                item["valid_row_count"] = len(valid_rows)
-                item["sample_values"] = valid_rows[:5]
-                item["value_min"] = min(valid_rows) if valid_rows else None
-                item["value_max"] = max(valid_rows) if valid_rows else None
-                item["valid_payload_hint"] = response.status_code == 200 and bool(valid_rows)
-            except Exception as exc:
-                item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
+            item = {"model": model, "nwp": nwp, "variable": variable, "station": station}
+            for cycle in cycles:
+                params = {
+                    "group": model, "nwp": nwp, "data": "U", "name": variable,
+                    "tmfc": cycle, "hf": "0", "disp": "A", "help": "1",
+                    "lat": str(lat), "lon": str(lon), "authKey": key,
+                }
+                try:
+                    response = session.get(KIM_POINT, params=params, timeout=(10, 35))
+                    body = response.text or ""
+                    valid_rows = []
+                    for line in body.splitlines():
+                        fields = line.strip().split()
+                        if len(fields) < 6 or fields[0].startswith("#"):
+                            continue
+                        try:
+                            row_cycle = fields[0]
+                            lead = int(fields[1])
+                            valid_time = fields[2]
+                            grid_lon, grid_lat, value = map(float, fields[3:6])
+                        except (ValueError, OverflowError):
+                            continue
+                        if (row_cycle == cycle and re.fullmatch(r"\\d{10}", valid_time)
+                            and lead >= 0 and -180 <= grid_lon <= 180 and -90 <= grid_lat <= 90
+                            and abs(value) < 1.0e19):
+                            valid_rows.append(value)
+                    attempt = {
+                        "cycle_utc": cycle, "http_status": response.status_code,
+                        "body_preview": body[:300], "valid_row_count": len(valid_rows),
+                        "sample_values": valid_rows[:5],
+                        "value_min": min(valid_rows) if valid_rows else None,
+                        "value_max": max(valid_rows) if valid_rows else None,
+                    }
+                    item.setdefault("attempts", []).append(attempt)
+                    if valid_rows:
+                        item["selected_cycle_utc"] = cycle
+                        item["valid_row_count"] = len(valid_rows)
+                        item["value_min"] = min(valid_rows)
+                        item["value_max"] = max(valid_rows)
+                        item["valid_payload_hint"] = True
+                        break
+                except Exception as exc:
+                    item.setdefault("attempts", []).append({
+                        "cycle_utc": cycle, "error": f"{type(exc).__name__}: {str(exc)[:220]}"
+                    })
+                time.sleep(0.5)
+            item.setdefault("valid_payload_hint", False)
             report["kim"]["probes"].append(item)
             record("kim_probe", **item)
-            time.sleep(1.0)
+    report["kim"]["cycle_candidates"] = cycles
     report["kim"]["status"] = "PROBED" if report["kim"]["probes"] else "NO_PROBES"
 
 def probe_nasa(session, report):
@@ -198,8 +217,8 @@ def probe_nasa(session, report):
                     declared.append(var)
             item["declared_variables"] = declared
             if declared:
-                # Probe a single Jeju grid cell and the first three forecast times.
-                lat_idx, lon_idx = 494, 981
+                # Probe the Kutchan/Niseko Hokkaido grid cell.
+                lat_idx, lon_idx = 532, 1026
                 query = ",".join(
                     f"{var}[0:1:2][{lat_idx}:1:{lat_idx}][{lon_idx}:1:{lon_idx}]"
                     for var in declared
@@ -215,14 +234,14 @@ def probe_nasa(session, report):
 
 def main():
     session = requests.Session()
-    session.headers.update({"User-Agent": "JejuWeather-Snow-Diagnostic/1.0"})
+    session.headers.update({"User-Agent": "JejuWeather-Snow-Diagnostic/2.0"})
     report = {
         "started_at_utc": datetime.now(timezone.utc).isoformat(),
         "stations": [{"name": n, "lat": la, "lon": lo} for n, la, lo in STATIONS],
         "open_meteo": [],
         "nasa": {},
         "kim": {"probes": []},
-        "scope": "Read-only discovery only; no production data, model scores, or weights are modified.",
+        "scope": "Read-only Hokkaido snow-positive availability probe plus Jeju control; no production data, model scores, or weights are modified.",
     }
     probe_open_meteo(session, report)
     probe_nasa(session, report)
