@@ -3807,6 +3807,18 @@ def run_self_tests():
     }
     kimg_df_test = _kimg_build_hourly({}, kimg_rows)
     _check("KIMG 적설 미수신은 0이 아닌 NaN", kimg_df_test is not None and kimg_df_test["snow_depth_cm_kimg"].isna().all() and kimg_df_test["snowfall_probability_kimg"].isna().all())
+    snow_rows = {
+        "t2m": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 270.0} for i in range(17)],
+        "snowd": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.2} for i in range(17)],
+        "snowc_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": float(i*0.3)} for i in range(17)],
+        "snowl_acc": [{"valid_time": (datetime(2026,12,1)+timedelta(hours=3*i)).strftime("%Y%m%d%H"), "value": 0.0} for i in range(17)]
+    }
+    snow_df_test = _kimg_build_hourly({}, snow_rows)
+    _check("KIMG 강설량·기온 기반 강설환산과 적설깊이 변환", snow_df_test is not None and abs(snow_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_df_test["snowfall_probability_kimg"].iloc[0] == 65.0)
+    dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
+        df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
+    )
+    _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored")
 
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
