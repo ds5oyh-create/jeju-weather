@@ -3889,6 +3889,44 @@ def run_self_tests():
 if "--self-test" in sys.argv:
     sys.exit(0 if run_self_tests() else 1)
 
+if "--kimg-cache-transform" in sys.argv:
+    try:
+        report_path = sys.argv[sys.argv.index("--kimg-cache-transform") + 1]
+        with open(report_path, "r", encoding="utf-8") as f:
+            probe_report = json.load(f)
+        integration_ok = 0
+        probe_stations = probe_report.get("results", [])
+        for station_id, station in enumerate(ASOS_HUBS.values()):
+            st_name = station["name"]
+            rows_by_var = {
+                item["variable"]: item.get("rows", [])
+                for item in probe_stations if item.get("name") == st_name
+            }
+            hourly = _kimg_build_hourly(station, rows_by_var)
+            if hourly is None:
+                print(f"APP_TRANSFORM {st_name} NO_CORE_DATA", flush=True)
+                continue
+            first_utc = datetime.strptime(rows_by_var["t2m"][0]["valid_time"], "%Y%m%d%H")
+            kst_aligned = hourly.index[0] == first_utc + timedelta(hours=9)
+            rain_ok = hourly["precipitation_kimg"].notna().sum() >= 12
+            snow_present = "snowc_acc" in rows_by_var and "snowl_acc" in rows_by_var
+            snow_missing_is_nan = snow_present or hourly["snowfall_probability_kimg"].isna().all()
+            ok = kst_aligned and rain_ok and snow_missing_is_nan
+            integration_ok += int(ok)
+            print(json.dumps({
+                "APP_TRANSFORM": st_name, "hours": len(hourly),
+                "KST_alignment": kst_aligned, "rain_valid_hours": int(hourly["precipitation_kimg"].notna().sum()),
+                "snow_fields_present": snow_present,
+                "snow_probability_valid_hours": int(hourly["snowfall_probability_kimg"].notna().sum()),
+                "status": "PASS" if ok else "FAIL"
+            }, ensure_ascii=False), flush=True)
+        print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4", flush=True)
+        sys.exit(0 if integration_ok > 0 else 1)
+    except Exception as exc:
+        print(f"APP_TRANSFORM_ERROR {type(exc).__name__}: {exc}", flush=True)
+        sys.exit(1)
+
+
 # ==========================================
 # [8. GitHub Actions 무인 배치 모드 (--auto-update, 매일 KST 06:42)]
 # ==========================================
