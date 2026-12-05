@@ -50,7 +50,7 @@ jobs:
           chosen = max(candidates)[1] if candidates else ""
           print("cycle=" + chosen)
           print("skip=" + ("false" if chosen else "true"))
-          print("Selected recent rainy KIM issue cycle: " + (chosen or "none; semantics check skipped"))
+          print("note=" + ("Selected recent rainy KIM issue cycle " + chosen if chosen else "No recent rainy issue cycle; semantics check skipped"))
           PY
       - name: Collect raw KIM precipitation sequences and ASOS comparison
         if: steps.cycle.outputs.cycle != ''
