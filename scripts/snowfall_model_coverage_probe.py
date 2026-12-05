@@ -215,7 +215,7 @@ def probe_kim(session, report):
                         break
                     # An explicit missing-variable response is model/field metadata,
                     # not a transient cycle-availability failure. Do not retry older cycles.
-                    if re.search(r"variable\\s+not\\s+found|unknown\\s+variable|invalid\\s+variable", body, re.I):
+                    if re.search(r"variable\s+not\s+found|unknown\s+variable|invalid\s+variable", body, re.I):
                         item["variable_not_found"] = True
                         item["failed_cycle_utc"] = cycle
                         break
@@ -229,6 +229,66 @@ def probe_kim(session, report):
             record("kim_probe", **item)
     report["kim"]["cycle_candidates"] = cycles
     report["kim"]["status"] = "PROBED" if report["kim"]["probes"] else "NO_PROBES"
+
+
+def probe_kimg_snow_leads(session, report):
+    """Read-only KIMG Hokkaido snow time series at several forecast leads."""
+    snowd_probe = next(
+        (x for x in report.get("kim", {}).get("probes", [])
+         if x.get("model") == "KIMG" and x.get("variable") == "snowd"
+         and x.get("valid_payload_hint")),
+        None,
+    )
+    if not snowd_probe:
+        report["kim"]["lead_series_status"] = "SKIPPED_NO_VALID_KIMG_SNOWD_CYCLE"
+        record("kim_lead_series", status=report["kim"]["lead_series_status"])
+        return
+    cycle = snowd_probe["selected_cycle_utc"]
+    lat, lon = 42.9017, 140.7589
+    series = []
+    for variable in ("snowd", "snowc_acc", "snowl_acc"):
+        for lead in (0, 3, 6, 12, 24, 48):
+            params = {
+                "group": "KIMG", "nwp": "NE57", "data": "U", "name": variable,
+                "tmfc": cycle, "hf": str(lead), "disp": "A", "help": "1",
+                "lat": str(lat), "lon": str(lon),
+                "authKey": os.environ.get("KMA_AUTH_KEY", "").strip(),
+            }
+            item = {"model": "KIMG", "variable": variable,
+                    "cycle_utc": cycle, "forecast_hour": lead}
+            try:
+                response = session.get(KIM_POINT, params=params, timeout=(10, 35))
+                body = response.text or ""
+                rows = []
+                for line in body.splitlines():
+                    match = re.match(
+                        r"^\\s*(\\d{10})\\s+(\\d{10})\\s+\\d+\\s+\\d+\\s+([-+0-9.eE]+)\\s+(.+?)\\s*$",
+                        line,
+                    )
+                    if not match or line.lstrip().startswith("#"):
+                        continue
+                    try:
+                        row_cycle, valid_time = match.group(1), match.group(2)
+                        value = float(match.group(3))
+                    except (ValueError, OverflowError):
+                        continue
+                    if row_cycle == cycle and abs(value) < 1.0e19:
+                        rows.append({"valid_time_utc": valid_time, "value": value,
+                                     "name_unit": match.group(4)})
+                item.update({
+                    "http_status": response.status_code,
+                    "rows": rows,
+                    "api_errors": [x.strip() for x in body.splitlines()
+                                   if re.search(r"#\\s*ERROR\\s*:", x, re.I)],
+                })
+            except Exception as exc:
+                item["error"] = f"{type(exc).__name__}: {str(exc)[:220]}"
+            series.append(item)
+            record("kim_lead_series", **item)
+            time.sleep(0.35)
+    report["kim"]["lead_series"] = series
+    report["kim"]["lead_series_status"] = "PROBED"
+
 
 def probe_nasa(session, report):
     dataset = f"{NASA_BASE}/tavg1_2d_lnd_Nx.latest"
