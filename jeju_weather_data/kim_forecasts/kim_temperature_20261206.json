@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "provider": "KMA APIHub API 30 nwp_nc_tser_down.php",
+  "collected_at_kst": "2026-12-06T00:31:30+09:00",
+  "issue_time_utc": "2026120512",
+  "units": {
+    "temperature_k": "K",
+    "temperature_c": "degC"
+  },
+  "models": {
+    "KIMR": {},
+    "KIMG": {
+      "188": {
+        "station": {
+          "name": "성산",
+          "stn": 188,
+          "lat": 33.3868,
+          "lon": 126.8802
+        },
+        "grid_distance_km": 3.63,
+        "rows": [
+          {
+            "lead_hour": 0,
+            "valid_time_utc": "2026120512",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 293.84,
+            "temperature_c": 20.69,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 3,
+            "valid_time_utc": "2026120515",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 294.18,
+            "temperature_c": 21.03,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 6,
+            "valid_time_utc": "2026120518",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 294.0,
+            "temperature_c": 20.85,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 9,
+            "valid_time_utc": "2026120521",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 293.33,
+            "temperature_c": 20.18,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 12,
+            "valid_time_utc": "2026120600",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 293.38,
+            "temperature_c": 20.23,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 15,
+            "valid_time_utc": "2026120603",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 294.76,
+            "temperature_c": 21.61,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 18,
+            "valid_time_utc": "2026120606",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 293.92,
+            "temperature_c": 20.77,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 21,
+            "valid_time_utc": "2026120609",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 292.69,
+            "temperature_c": 19.54,
+            "grid_distance_km": 3.63
+          },
+          {
+            "lead_hour": 24,
+            "valid_time_utc": "2026120612",
+            "grid_lon": 126.91666,
+            "grid_lat": 33.375,
+            "temperature_k": 292.18,
+            "temperature_c": 19.03,
+            "grid_distance_km": 3.63
+          }
+        ]
+      }
+    },
+    "KIML": {}
+  },
+  "coverage": [
+    {
+      "tmfc": "2026120512",
+      "successful_model_station_pairs": 1
+    }
+  ],
+  "quality_note": "Separate observationally unverified forecast dataset; not yet included in ensemble weights."
+}
