@@ -74,7 +74,7 @@ def probe_one(station, variable, cycle, key):
     attempts = []
     for attempt in range(1, 3):
         try:
-            response = requests.get(ENDPOINT, params=params, timeout=(8, 45))
+            response = requests.get(ENDPOINT, params=params, timeout=(8, 55))
             body = response.text or ""
             rows = parse_rows(body, cycle)
             errors = [x.strip() for x in body.splitlines()
