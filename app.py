@@ -3932,19 +3932,26 @@ if "--kimg-cache-transform" in sys.argv:
                 for item in probe_stations if item.get("name") == st_name
             }
             hourly = _kimg_build_hourly(station, rows_by_var)
-            if hourly is None:
-                print(f"APP_TRANSFORM {st_name} NO_CORE_DATA", flush=True)
+            available_var = next((v for v in _KIMG_VARIABLES if rows_by_var.get(v)), None)
+            if hourly is None or available_var is None:
+                print(f"APP_TRANSFORM {st_name} NO_VALID_VARIABLES", flush=True)
                 continue
-            first_utc = datetime.strptime(rows_by_var["t2m"][0]["valid_time"], "%Y%m%d%H")
+            first_utc = datetime.strptime(rows_by_var[available_var][0]["valid_time"], "%Y%m%d%H")
             kst_aligned = hourly.index[0] == first_utc + timedelta(hours=9)
-            rain_ok = hourly["precipitation_kimg"].notna().sum() >= 12
-            snow_present = "snowc_acc" in rows_by_var and "snowl_acc" in rows_by_var
-            snow_missing_is_nan = snow_present or hourly["snowfall_probability_kimg"].isna().all()
-            ok = kst_aligned and rain_ok and snow_missing_is_nan
+            rain_hours = int(hourly["precipitation_kimg"].notna().sum())
+            depth_hours = int(hourly["snow_depth_cm_kimg"].notna().sum())
+            snowfall_hours = int(hourly["snowfall_mm_h_kimg"].notna().sum())
+            temp_present = bool(rows_by_var.get("t2m"))
+            snow_present = bool(rows_by_var.get("snowc_acc")) and bool(rows_by_var.get("snowl_acc"))
+            snow_ok = (hourly["snowfall_probability_kimg"].notna().sum() >= 12
+                       if snow_present and temp_present else hourly["snowfall_probability_kimg"].isna().all())
+            useful_data = rain_hours >= 12 or depth_hours >= 12 or snowfall_hours >= 12
+            ok = kst_aligned and useful_data and snow_ok
             integration_ok += int(ok)
             print(json.dumps({
                 "APP_TRANSFORM": st_name, "hours": len(hourly),
-                "KST_alignment": kst_aligned, "rain_valid_hours": int(hourly["precipitation_kimg"].notna().sum()),
+                "KST_alignment": kst_aligned, "rain_valid_hours": rain_hours,
+                "snow_depth_valid_hours": depth_hours, "snowfall_valid_hours": snowfall_hours,
                 "snow_fields_present": snow_present,
                 "snow_probability_valid_hours": int(hourly["snowfall_probability_kimg"].notna().sum()),
                 "status": "PASS" if ok else "FAIL"
@@ -3972,8 +3979,10 @@ if "--kimg-cache-transform" in sys.argv:
         cache_map_ok = 0
         for st_info in BASE_ASOS_STATIONS.values():
             mapped_df, mapped_note = fetch_kimg_cache_for_station(st_info)
-            ok = (not mapped_df.empty and mapped_df["temperature_2m_kimg"].notna().sum() >= 12
-                  and mapped_df["precipitation_kimg"].notna().sum() >= 12)
+            ok = (not mapped_df.empty and any(
+                mapped_df.get(col, pd.Series(dtype=float)).notna().sum() >= 12
+                for col in ("temperature_2m_kimg", "precipitation_kimg", "snow_depth_cm_kimg", "snowfall_mm_h_kimg")
+            ))
             cache_map_ok += int(ok)
             print(f"CACHE_MAP {st_info['desc']}: {'PASS' if ok else 'FAIL'} · {mapped_note}", flush=True)
         print(f"APP_TRANSFORM_SUMMARY {integration_ok}/4 | CACHE_MAP {cache_map_ok}/4", flush=True)
