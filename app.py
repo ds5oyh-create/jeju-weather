@@ -3818,7 +3818,7 @@ def run_self_tests():
     dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
         df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
     )
-    _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored")
+    _check("KIMG 강수 API 결측은 정확도 감점 없이 채점 제외", "kimg" not in dw_kimg_missing and not met_kimg_missing["kimg"]["scored"]
 
     # 8) RLock 재진입 데드락 방지 확인
     with _LOCK:
