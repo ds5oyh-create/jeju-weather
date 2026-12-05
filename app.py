@@ -2683,36 +2683,49 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
 
     # KIMG는 배치에서 저장한 4개 ASOS 거점 캐시만 읽는다(웹 실시간 API 호출 금지).
     df_kimg, kimg_note = fetch_kimg_cache_for_station(stn_info)
+    kimg_snow_available = False
     if not df_kimg.empty:
         df_ki = df_kimg.reindex(df_mod.index)
         kimg_temp = pd.to_numeric(df_ki.get("temperature_2m_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
         kimg_rain = pd.to_numeric(df_ki.get("precipitation_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
         kimg_prob = pd.to_numeric(df_ki.get("precipitation_probability_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
-        kimg_hours = int(kimg_temp[kimg_temp.index >= now_kst.replace(minute=0, second=0, microsecond=0)].notna().sum())
+        kimg_sd = pd.to_numeric(df_ki.get("snow_depth_cm_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_sf = pd.to_numeric(df_ki.get("snowfall_mm_h_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        kimg_sp = pd.to_numeric(df_ki.get("snowfall_probability_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
+        future_idx = df_mod.index >= now_kst.replace(minute=0, second=0, microsecond=0)
+        kimg_temp_hours = int(kimg_temp[future_idx].notna().sum())
+        kimg_rain_hours = int(kimg_rain[future_idx].notna().sum())
+        kimg_hours = max(kimg_temp_hours, kimg_rain_hours)
+        for col, series in {
+            "temperature_2m_kimg": kimg_temp,
+            "precipitation_kimg": kimg_rain,
+            "precipitation_probability_kimg": kimg_prob,
+            "wind_speed_10m_kimg": pd.Series(np.nan, index=df_mod.index),
+            "snow_depth_cm_kimg": kimg_sd,
+            "snowfall_mm_h_kimg": kimg_sf,
+            "snowfall_probability_kimg": kimg_sp
+        }.items():
+            df_mod[col] = series
+        kimg_snow_available = any(x.notna().any() for x in (kimg_sd, kimg_sf, kimg_sp))
         if kimg_hours >= 12:
-            for col, series in {
-                "temperature_2m_kimg": kimg_temp,
-                "precipitation_kimg": kimg_rain,
-                "precipitation_probability_kimg": kimg_prob,
-                "wind_speed_10m_kimg": pd.Series(np.nan, index=df_mod.index),
-                "snow_depth_cm_kimg": pd.to_numeric(df_ki.get("snow_depth_cm_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce"),
-                "snowfall_mm_h_kimg": pd.to_numeric(df_ki.get("snowfall_mm_h_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce"),
-                "snowfall_probability_kimg": pd.to_numeric(df_ki.get("snowfall_probability_kimg", pd.Series(np.nan, index=df_mod.index)), errors="coerce")
-            }.items():
-                df_mod[col] = series
             active_models["kimg"] = MODELS["kimg"]["name"]
             model_max_hours["kimg"] = kimg_hours
             prob_source_map["kimg"] = "강수환산" if kimg_prob.notna().sum() >= 12 else "강수미수신(NaN)"
+            kimg_status = ("✅ 사용중" if kimg_temp_hours >= 12 and kimg_rain_hours >= 12
+                           else "⚠️ 핵심변수 부분수신")
             with _LOCK:
                 SYSTEM_HEALTH["model_registry"]["kimg"] = {
-                    "status": "✅ 사용중" if kimg_prob.notna().sum() >= 12 else "⚠️ 강수누락",
-                    "max_hours": kimg_hours, "latency_s": 0.0, "note": kimg_note
+                    "status": kimg_status, "max_hours": kimg_hours, "latency_s": 0.0,
+                    "note": f"기온 {kimg_temp_hours}h · 강수 {kimg_rain_hours}h · {kimg_note}"
                 }
             if log_cb:
-                log_cb(f"✔ [KIMG] 한국형 글로벌 모델 실제 합산 ({kimg_hours}h, {kimg_note})")
+                log_cb(f"✔ [KIMG] 변수별 실제 합산 (기온 {kimg_temp_hours}h / 강수 {kimg_rain_hours}h / 눈자료 {'수신' if kimg_snow_available else '미수신'})")
         else:
+            status = "❄️ 눈자료만 수신(핵심모델 제외)" if kimg_snow_available else "⚠️ 핵심변수 시간부족"
             with _LOCK:
-                SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": "⚠️ 시간부족제외", "max_hours": kimg_hours, "latency_s": 0.0, "note": kimg_note}
+                SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": status, "max_hours": kimg_hours, "latency_s": 0.0, "note": kimg_note}
+            if kimg_snow_available and log_cb:
+                log_cb(f"❄️ [KIMG] 기온·강수 핵심자료는 부족하지만 적설 자료는 별도 표시 ({kimg_note})")
     else:
         with _LOCK:
             SYSTEM_HEALTH["model_registry"]["kimg"] = {"status": "⏸️ 캐시미수신", "max_hours": 0, "latency_s": 0.0, "note": kimg_note}
@@ -2779,7 +2792,10 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
 
     # [분기 B: 배치 모드(--auto-update)] — 스냅샷 저장 · 스냅샷+직접관측 전용 채점 · 이력 기록
     else:
-        snap_saved_now = save_forecast_snapshot(matched_key, today_date, now_kst, df_mod, active_models, prob_source_map=prob_source_map)
+        snapshot_models = dict(active_models)
+        if kimg_snow_available:
+            snapshot_models.setdefault("kimg", MODELS["kimg"]["name"])
+        snap_saved_now = save_forecast_snapshot(matched_key, today_date, now_kst, df_mod, snapshot_models, prob_source_map=prob_source_map)
         df_obs_y, obs_source_msg, kma_sec = fetch_kma_obs_v8(stn_info, yesterday_str, KMA_AUTH_KEY, stn_name=matched_key)
         direct_obs_used = (not df_obs_y.empty) and ("직접 관측" in obs_source_msg)
 
@@ -2936,7 +2952,10 @@ def run_station_pipeline(matched_key, recompute_global_cal=True, progress_cb=Non
     if progress_cb:
         progress_cb(90, "✨ [4/4] 영점 보정 및 가중 합의 4단계 행동신호 합성 중...")
 
-    df_synth = _synthesize_ensemble_df(df_mod, list(active_models.keys()), cum_weights, metrics, active_thresholds)
+    synthesis_model_keys = list(active_models.keys())
+    if kimg_snow_available and "kimg" not in synthesis_model_keys:
+        synthesis_model_keys.append("kimg")
+    df_synth = _synthesize_ensemble_df(df_mod, synthesis_model_keys, cum_weights, metrics, active_thresholds)
     df_future_all = df_synth[df_synth.index >= now_kst.replace(minute=0, second=0, microsecond=0)].dropna(subset=['Ensemble_Temp'])
 
     if is_batch_mode:
