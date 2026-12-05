@@ -171,7 +171,7 @@ def probe_kim(session, report):
                             grid_lon, grid_lat, value = map(float, fields[3:6])
                         except (ValueError, OverflowError):
                             continue
-                        if (row_cycle == cycle and re.fullmatch(r"\\d{10}", valid_time)
+                        if (row_cycle == cycle and re.fullmatch(r"\d{10}", valid_time)
                             and lead >= 0 and -180 <= grid_lon <= 180 and -90 <= grid_lat <= 90
                             and abs(value) < 1.0e19):
                             valid_rows.append(value)
