@@ -3919,6 +3919,18 @@ def run_self_tests():
     snow_only_df_test = _kimg_build_hourly({}, snow_only_rows)
     _check("KIMG 기온 결측이어도 적설깊이·강설량은 독립 표시", snow_only_df_test is not None and snow_only_df_test["temperature_2m_kimg"].isna().all() and abs(snow_only_df_test["snow_depth_cm_kimg"].iloc[0]-20.0)<1e-6 and snow_only_df_test["snowfall_mm_h_kimg"].notna().sum() >= 12 and snow_only_df_test["snowfall_probability_kimg"].isna().all())
     _check("KIMG 기온 결측 시 앙상블 기온으로 강설환산 확률 보조", _estimate_snowfall_probability(0.2, -1.0) == 65.0 and _estimate_snowfall_probability(0.2, 4.0) == 0.0 and pd.isna(_estimate_snowfall_probability(np.nan, -1.0)))
+    snow_fallback_input = pd.DataFrame({
+        "temperature_2m_ecmwf_ifs025": [-1.0], "wind_speed_10m_ecmwf_ifs025": [3.0],
+        "precipitation_probability_ecmwf_ifs025": [0.0], "precipitation_ecmwf_ifs025": [0.0],
+        "temperature_2m_kimg": [np.nan], "wind_speed_10m_kimg": [np.nan],
+        "precipitation_probability_kimg": [np.nan], "precipitation_kimg": [np.nan],
+        "snow_depth_cm_kimg": [20.0], "snowfall_mm_h_kimg": [0.2], "snowfall_probability_kimg": [np.nan]
+    }, index=pd.DatetimeIndex(["2026-12-01 09:00:00"]))
+    snow_fallback_out = _synthesize_ensemble_df(
+        snow_fallback_input, ["ecmwf_ifs025", "kimg"],
+        {"ecmwf_ifs025": 98.0, "kimg": 2.0}, {}, DEFAULT_THRESHOLDS
+    )
+    _check("앙상블 기온 보조 강설확률이 실제 합성 결과에 반영", snow_fallback_out["Snowfall_Prob"].iloc[0] == 65.0 and snow_fallback_out["Snow_Depth_cm"].iloc[0] == 20.0)
     dw_kimg_missing, met_kimg_missing = evaluate_4way_fair(
         df_ev_t, ["ecmwf_ifs025", "kimg"], df_obs_t, prob_source_map={"ecmwf_ifs025": "자체확률"}
     )
