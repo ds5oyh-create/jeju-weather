@@ -1,4 +1,5 @@
 name: Daily Jeju Weather Weight Updater
+# Trigger fresh run after bounded KIM retry update.
 
 on:
   push:
