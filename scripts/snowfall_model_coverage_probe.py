@@ -333,8 +333,9 @@ def main():
         "scope": "Read-only Hokkaido snow-positive availability probe plus Jeju control; no production data, model scores, or weights are modified.",
     }
     probe_open_meteo(session, report)
-    probe_nasa(session, report)
     probe_kim(session, report)
+    probe_kimg_snow_leads(session, report)
+    probe_nasa(session, report)
     report["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
     OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"REPORT_SAVED={OUT}", flush=True)
