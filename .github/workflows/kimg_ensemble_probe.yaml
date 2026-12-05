@@ -5,6 +5,7 @@ on:
     branches: [feature/kimg-ensemble-pilot]
     paths:
       - "scripts/kimg_ensemble_probe.py"
+      - "app.py"
       - ".github/workflows/kimg_ensemble_probe.yaml"
   workflow_dispatch:
 
@@ -26,8 +27,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install requests
-        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
+      - name: Install runtime dependencies
+        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3" pandas numpy
+      - name: Compile and run offline app self-tests
+        run: |
+          python -m py_compile app.py scripts/kimg_ensemble_probe.py
+          python -u app.py --self-test
       - name: Probe KIMG core, snow depth and snowfall fields at all Jeju ASOS stations
         env:
           KMA_AUTH_KEY: ${{ secrets.KMA_AUTH_KEY }}
