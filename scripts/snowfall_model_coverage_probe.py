@@ -182,11 +182,11 @@ def probe_kim(session, report):
                     nonempty_lines = [line.strip() for line in body.splitlines() if line.strip()]
                     data_like_lines = [
                         line for line in nonempty_lines
-                        if re.match(r"^\\s*\\d{8,14}\\s+", line)
+                        if re.match(r"^\s*\d{8,14}\s+", line)
                     ]
                     error_lines = [
                         line for line in nonempty_lines
-                        if re.search(r"#\\s*(ERROR|WARNING)\\s*:", line, re.I)
+                        if re.search(r"#\s*(ERROR|WARNING)\s*:", line, re.I)
                     ]
                     attempt = {
                         "cycle_utc": cycle, "http_status": response.status_code,
